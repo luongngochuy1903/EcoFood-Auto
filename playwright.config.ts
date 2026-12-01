@@ -14,7 +14,12 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // Without these, waitForResponse/click/goto wait until the whole test times out (15 min for business flows).
+    actionTimeout: 30_000,
+    navigationTimeout: 60_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   timeout: 30_000,
+  // The SPA bootstraps, resolves the tenant and redirects to a remote Keycloak before its form renders.
+  expect: { timeout: 30_000 },
 });
