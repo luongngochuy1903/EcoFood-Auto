@@ -6,9 +6,12 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:report": "playwright show-report",
-    "test:list": "playwright test --list"
+    "test:list": "playwright test --list",
+    "test:contract": "playwright test --project=contract",
+    "test:contract:cases": "node tests/contract/cases.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.58.0"
+    "@playwright/test": "^1.58.0",
+    "mongodb": "^7.10.0"
   }
 }
