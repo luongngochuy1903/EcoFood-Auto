@@ -219,7 +219,7 @@ export function bodyCases(schema: Schema, valid: unknown, prefix: (string | numb
   return cases;
 }
 
-export interface QueryCase { key: string; field: string; kind: "missing" | "type" | "enum" | "below-min"; rule: string; drop?: string; value?: unknown }
+export interface QueryCase { key: string; field: string; kind: "missing" | "type" | "enum" | "below-min" | "date-time"; rule: string; drop?: string; value?: unknown }
 
 /** Required query parameters must be enforced; typed ones must reject unconvertible values. */
 export function queryCases(method: string, path: string, valid: Record<string, unknown>): QueryCase[] {
@@ -230,6 +230,8 @@ export function queryCases(method: string, path: string, valid: Record<string, u
     if (p.required) cases.push({ key: `query.${p.name}.missing`, field: p.name, kind: "missing", rule: "required", drop: p.name });
     if (s.enum) cases.push({ key: `query.${p.name}.enum`, field: p.name, kind: "enum", rule: `enum [${s.enum.join(", ")}]`, value: "NOT_A_DOCUMENTED_VALUE" });
     else if (s.type === "integer" || s.type === "boolean") cases.push({ key: `query.${p.name}.type`, field: p.name, kind: "type", rule: `type ${s.type}`, value: "abc" });
+    if (s.type === "string" && s.format === "date-time")
+      cases.push({ key: `query.${p.name}.date-time`, field: p.name, kind: "date-time", rule: "format date-time", value: "not-a-date" });
     if (s.type === "integer" && s.minimum !== undefined && p.name in valid)
       cases.push({ key: `query.${p.name}.below-min`, field: p.name, kind: "below-min", rule: `minimum ${s.minimum}`, value: s.minimum - 1 });
   }

@@ -1,5 +1,4 @@
 import { contract } from "./lib/contract";
-import { uniqueCode, uniqueName } from "./lib/fixtures";
 import { MISSING_ID } from "./lib/http";
 import { dar, darBody, permission, permissionBody, role, roleBody, user, userBody } from "./lib/prepare";
 
@@ -79,11 +78,6 @@ contract({
 // ---------------------------------------------------------------- permissions & groups
 
 contract({
-  id: "PERM-CREATE-FOR-ROLE", method: "POST", path: "/api/v1/permissions", as: "eco", status: 201,
-  prepare: role, body: (s, p) => ({ roleId: p.roleId, permissions: [permissionBody(s.runId)] }), forbidden: ["partner"],
-});
-
-contract({
   id: "PERM-CREATE", method: "POST", path: "/api/v1/permissions/standalone", as: "eco", status: 201, repeatable: true,
   body: s => permissionBody(s.runId), forbidden: ["partner"], rejectAs: "partner",
 });
@@ -100,12 +94,6 @@ contract({
 });
 
 contract({ id: "PERM-DIRECTORY", method: "GET", path: "/api/v1/permissions/directory", as: "eco", status: 200 });
-
-contract({
-  id: "GRP-CREATE", method: "POST", path: "/api/v1/groups", as: "eco", status: 201, repeatable: true,
-  body: s => ({ group: { name: uniqueName(s.runId, "grp"), code: uniqueCode(s.runId, "grp"), groupType: "ROLE_GROUP" }, roles: [roleBody(s.runId)] }),
-  forbidden: ["partner"], rejectAs: "partner",
-});
 
 contract({ id: "GRP-DIRECTORY", method: "GET", path: "/api/v1/groups/directory", as: "eco", status: 200 });
 

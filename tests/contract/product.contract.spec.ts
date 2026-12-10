@@ -59,15 +59,6 @@ contract({
 });
 
 contract({
-  id: "PRD-PROCESS", method: "GET", path: "/api/v1/products/{id}/processes/{version}", as: "enterprise", status: 200,
-  params: s => ({ id: s.ids.productId, version: String(s.ids.productVersion) }), ids: { id: 404 },
-  rules: [
-    { key: "rule.unknown-version", rule: "version exists", status: 404, request: s => ({ params: { id: s.ids.productId, version: "99" } }) },
-    { key: "rule.version-not-a-number", rule: "version is an integer", status: 400, request: s => ({ params: { id: s.ids.productId, version: "abc" } }) },
-  ],
-});
-
-contract({
   id: "PRD-PENDING-PLANS", method: "GET", path: "/api/v1/products/{id}/processes/{version}/pending-plan-approvals", as: "enterprise", status: 200,
   params: s => ({ id: s.ids.productId, version: String(s.ids.productVersion) }), ids: { id: 404 }, forbidden: ["partner"],
 });

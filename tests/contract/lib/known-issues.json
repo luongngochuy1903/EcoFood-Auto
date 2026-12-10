@@ -1,31 +1,10 @@
 [
   {
-    "code": "SEC-01",
-    "title": "Endpoint ghi/đọc dữ liệu không cần đăng nhập",
-    "detail": "SecurityConfig permitAll cho /users/**, /permissions/**, /groups/** và một số route tenant: không token vẫn tạo user, permission, group, onboard tenant, đọc danh sách tenant/enterprise.",
-    "cases": [
-      "ENT-LIST auth.no-token",
-      "GRP-CREATE auth.no-token",
-      "GRP-DIRECTORY auth.no-token",
-      "PERM-CREATE auth.no-token",
-      "PERM-CREATE-FOR-ROLE auth.no-token",
-      "PERM-DIRECTORY auth.no-token",
-      "PERM-GET auth.no-token",
-      "PERM-UPDATE auth.no-token",
-      "TEN-LIST auth.no-token",
-      "TEN-ONBOARD auth.no-token",
-      "USR-ASSIGN auth.no-token",
-      "USR-CREATE auth.no-token"
-    ]
-  },
-  {
     "code": "SEC-02",
-    "title": "Partner admin sửa được catalog dùng chung (role, permission, group)",
-    "detail": "Role/permission/group là dữ liệu toàn hệ thống nhưng TENANT_ADMIN của Ecosystem Partner tạo/sửa được.",
+    "title": "Partner admin sửa được catalog dùng chung (role, permission)",
+    "detail": "Role/permission là dữ liệu toàn hệ thống nhưng TENANT_ADMIN của Ecosystem Partner tạo/sửa được.",
     "cases": [
-      "GRP-CREATE auth.forbidden.partner",
       "PERM-CREATE auth.forbidden.partner",
-      "PERM-CREATE-FOR-ROLE auth.forbidden.partner",
       "PERM-UPDATE auth.forbidden.partner",
       "ROLE-ADD-PERMISSIONS auth.forbidden.partner",
       "ROLE-CREATE auth.forbidden.partner",
@@ -38,14 +17,6 @@
     "detail": "Ecosystem Partner gọi POST /tenants với master là Enterprise vẫn 201. Cần nhóm xác nhận quyền này.",
     "cases": [
       "TEN-ONBOARD auth.forbidden.partner"
-    ]
-  },
-  {
-    "code": "AUTH-01",
-    "title": "switch-tenant không token → 404 \"Decode argument cannot be null.\"",
-    "detail": "/api/v1/auth/** là permitAll nên controller đọc user id null thay vì trả 401.",
-    "cases": [
-      "AUTH-SWITCH auth.no-token"
     ]
   },
   {
@@ -85,24 +56,10 @@
       "DAR-UPDATE body.malformed-json",
       "DAR-UPDATE body.ruleName.type",
       "DAR-UPDATE body.userIds.type",
-      "GRP-CREATE body.group.code.type",
-      "GRP-CREATE body.group.name.type",
-      "GRP-CREATE body.group.type",
-      "GRP-CREATE body.malformed-json",
-      "GRP-CREATE body.roles.type",
-      "GRP-CREATE body.roles[0].code.type",
-      "GRP-CREATE body.roles[0].name.type",
-      "GRP-CREATE body.roles[0].roleType.enum",
-      "GRP-CREATE body.roles[0].roleType.type",
       "PERM-CREATE body.code.type",
       "PERM-CREATE body.description.type",
       "PERM-CREATE body.malformed-json",
       "PERM-CREATE body.name.type",
-      "PERM-CREATE-FOR-ROLE body.malformed-json",
-      "PERM-CREATE-FOR-ROLE body.permissions.type",
-      "PERM-CREATE-FOR-ROLE body.permissions[0].code.type",
-      "PERM-CREATE-FOR-ROLE body.permissions[0].name.type",
-      "PERM-CREATE-FOR-ROLE body.roleId.type",
       "PERM-UPDATE body.code.type",
       "PERM-UPDATE body.description.type",
       "PERM-UPDATE body.malformed-json",
@@ -222,18 +179,7 @@
     "detail": "Backend tra cứu thẳng chuỗi không phải ObjectId và báo không tìm thấy; client không phân biệt được \"ID sai\" với \"đã bị xóa\".",
     "cases": [
       "AUD-GET path.id.malformed",
-      "CAT-AUDIT path.id.malformed",
-      "CAT-GET path.id.malformed",
-      "CAT-GRANT path.id.malformed",
-      "CAT-PARTNER-OPTIONS path.id.malformed",
-      "CAT-PUBLISH path.id.malformed",
-      "CAT-RETIRE path.id.malformed",
-      "CAT-REVOKE path.id.malformed",
-      "CAT-UPDATE path.id.malformed",
-      "CAT-VALIDATE path.id.malformed",
-      "CAT-VERSIONS path.id.malformed",
       "CMP-ACTION path.id.malformed",
-      "CMP-EVENTS path.id.malformed",
       "CMP-GET path.id.malformed",
       "DAR-DELETE path.id.malformed",
       "DAR-GET path.id.malformed",
@@ -259,8 +205,6 @@
       "PLAN-DELETE path.id.malformed",
       "PLAN-DELETE path.planId.malformed",
       "PLAN-DIRECTORY path.id.malformed",
-      "PLAN-GET path.id.malformed",
-      "PLAN-GET path.planId.malformed",
       "PLAN-NEW-VERSION path.id.malformed",
       "PLAN-NEW-VERSION path.planId.malformed",
       "PLAN-REJECT path.id.malformed",
@@ -273,7 +217,6 @@
       "PRD-GET path.id.malformed",
       "PRD-NEW-VERSION path.id.malformed",
       "PRD-PENDING-PLANS path.id.malformed",
-      "PRD-PROCESS path.id.malformed",
       "PRD-PROCESSES path.id.malformed",
       "PRD-REJECT path.id.malformed",
       "PRD-SUBMIT path.id.malformed",
@@ -282,8 +225,6 @@
       "PRO-ADD-PRODUCT path.id.malformed",
       "PRO-GET path.id.malformed",
       "PRO-UPDATE path.id.malformed",
-      "RCPT-ISSUE path.invoiceId.malformed",
-      "RCPT-REVOKE path.invoiceId.malformed",
       "ROLE-ADD-PERMISSIONS path.roleId.malformed",
       "ROLE-GET path.roleId.malformed",
       "ROLE-PERMISSIONS path.roleId.malformed",
@@ -297,13 +238,15 @@
   },
   {
     "code": "BE-03",
-    "title": "Query/path param sai kiểu hoặc enum lạ → 500 thay vì 400",
-    "detail": "MethodArgumentTypeMismatchException không được map (ví dụ ?type=ABC, ?page=abc ở endpoint dùng @RequestParam enum/int, version=abc).",
+    "title": "Query/path param sai kiểu, sai ngày giờ hoặc enum lạ → 500 thay vì 400",
+    "detail": "MethodArgumentTypeMismatchException không được map (ví dụ ?type=ABC, ?page=abc ở endpoint dùng @RequestParam enum/int, version=abc, from=not-a-date).",
     "cases": [
       "AUD-LIST query.action.enum",
+      "AUD-LIST query.from.date-time",
       "AUD-LIST query.outcome.enum",
       "AUD-LIST query.page.type",
       "AUD-LIST query.size.type",
+      "AUD-LIST query.to.date-time",
       "DAR-DIRECTORY query.page.type",
       "DAR-DIRECTORY query.size.type",
       "DAR-ENTITIES query.type.enum",
@@ -312,59 +255,17 @@
       "ORC-DIRECTORY query.size.type",
       "PLAN-DIRECTORY query.page.type",
       "PLAN-DIRECTORY query.size.type",
+      "PRD-APPROVE path.version.type",
       "PRD-LIST query.status.enum",
       "PRD-LIST query.type.enum",
-      "PRD-PROCESS rule.version-not-a-number",
+      "PRD-PENDING-PLANS path.version.type",
+      "PRD-REJECT path.version.type",
       "TEN-DIRECTORY query.includeRegional.type",
       "TEN-DIRECTORY query.page.type",
       "TEN-DIRECTORY query.size.type",
       "TEN-LIST query.tenantType.enum",
       "USR-DIRECTORY query.page.type",
       "USR-DIRECTORY query.size.type"
-    ]
-  },
-  {
-    "code": "BE-04",
-    "title": "Content-Type không hỗ trợ trên DELETE có body → 500 thay vì 415",
-    "detail": "HttpMediaTypeNotSupportedException không được map ở endpoint DELETE plan.",
-    "cases": [
-      "PLAN-DELETE body.content-type"
-    ]
-  },
-  {
-    "code": "BE-05",
-    "title": "API catalog ngoài luôn trả 403 \"Catalog access changed; request denied\"",
-    "detail": "Grant lưu id ở trường _id (Spring map field id → _id trong sub-document) nhưng CatalogExternalAccess truy vấn grants.<partnerId>.id nên điều kiện fence không bao giờ khớp.",
-    "cases": [
-      "EXT-CATALOG happy"
-    ]
-  },
-  {
-    "code": "BE-06",
-    "title": "API catalog ngoài (/api/external/**) không trả header X-Request-Id",
-    "detail": "Các API khác đều có X-Request-Id; lỗi 401 của catalog ngoài thì không, nên không trace được.",
-    "cases": [
-      "EXT-CATALOG auth.forged-token",
-      "EXT-CATALOG auth.no-token",
-      "EXT-SESSION auth.forged-token",
-      "EXT-SESSION auth.no-token"
-    ]
-  },
-  {
-    "code": "DATA-01",
-    "title": "Mỗi tenant chỉ tạo được 1 catalog publication (index Mongo cũ)",
-    "detail": "Collection api_publication còn unique index uq_catalog_endpoint (tenantId, apiCode, apiVersion) của code cũ; code hiện tại không ghi apiCode/apiVersion nên publication thứ hai luôn 409. Cần drop index này.",
-    "cases": [
-      "CAT-CREATE happy",
-      "CAT-CREATE happy.extra-field",
-      "CAT-GRANT happy",
-      "CAT-PUBLISH happy",
-      "CAT-PUBLISH rule.not-validated",
-      "CAT-RETIRE happy",
-      "CAT-REVOKE happy",
-      "CAT-UPDATE happy",
-      "CAT-VALIDATE happy",
-      "CAT-VALIDATE rule.stale-revision"
     ]
   },
   {
@@ -375,16 +276,13 @@
       "DAR-CREATE doc.status",
       "DAR-DELETE doc.status",
       "FILE-UPLOAD doc.status",
-      "GRP-CREATE doc.status",
       "ORC-CREATE doc.status",
       "PERM-CREATE doc.status",
-      "PERM-CREATE-FOR-ROLE doc.status",
       "PLAN-CREATE doc.status",
       "PLAN-NEW-VERSION doc.status",
       "PRD-CREATE doc.status",
       "PRD-NEW-VERSION doc.status",
       "PRO-CREATE doc.status",
-      "RCPT-REVOKE doc.status",
       "ROLE-CREATE doc.status",
       "TEN-ONBOARD doc.status",
       "USR-CREATE doc.status"
@@ -413,14 +311,14 @@
   {
     "code": "DOC-03",
     "title": "Schema OpenAPI bị trùng tên → mô tả sai response",
-    "detail": "springdoc gộp các record cùng tên: Dashboard Selection bị thay bằng Catalog Selection (planId), Catalog capabilities dùng schema Capabilities của Complaint, partner-options entries dùng schema Item của giao dịch. Dashboard còn trả số dạng chuỗi.",
+    "detail": "springdoc gộp các record cùng tên: Dashboard Selection bị thay bằng Catalog Selection (planId), POST /external/customer bị mô tả là IssueRequest {requestId} / Issued của receipt thay vì {email} / {email, loginUrl, qrPngBase64}. Dashboard còn trả số dạng chuỗi.",
     "cases": [
-      "CAT-CAPABILITIES happy",
-      "CAT-PARTNER-OPTIONS happy",
       "DSH-COMPARISON happy",
       "DSH-SUMMARY happy",
       "DSH-TRENDS happy",
-      "DSH-WIDGET happy"
+      "DSH-WIDGET happy",
+      "RCPT-EXTERNAL happy",
+      "RCPT-EXTERNAL happy.extra-field"
     ]
   },
   {

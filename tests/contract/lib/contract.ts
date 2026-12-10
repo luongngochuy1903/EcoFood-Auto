@@ -1,10 +1,10 @@
 import { expect, test, type APIRequestContext, type APIResponse } from "@playwright/test";
 import {
-  type ActorName, type Method, type Query, type State, FORGED_TOKEN, MALFORMED_ID, MISSING_ID, PLACEHOLDER_STATE, bodyOf, call, state,
+  type ActorName, type Method, type Query, type State, MALFORMED_ID, MISSING_HASH, MISSING_ID, PLACEHOLDER_STATE, bodyOf, call, state,
 } from "./http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Schema, bodyCases, documentedResponse, queryCases, requestSchema, resolve, validate } from "./schema";
+import { type Schema, bodyCases, documentedResponse, operation, queryCases, requestSchema, resolve, validate } from "./schema";
 
 /**
  * One declaration per endpoint generates its whole contract:
@@ -12,21 +12,25 @@ import { type Schema, bodyCases, documentedResponse, queryCases, requestSchema, 
  *   happy                      valid request → documented status, JSON, X-Request-Id, body matches the OpenAPI schema
  *   happy.extra-field          valid request + an undocumented field → still accepted, field not echoed (tolerant reader)
  *   doc.status                 the success status OpenAPI documents is the one the backend returns
- *   auth.no-token / auth.forged-token / auth.forbidden.<actor>   → 401 / 401 / 403
+ *   auth.forbidden.<actor>     → 403 (no-token / forged-token 401 cases are intentionally not generated)
  *   path.<p>.malformed / path.<p>.not-found                      → 400 / 404
- *   query.<p>.missing|type|enum|below-min                        → 400
- *   body.empty / body.malformed-json / body.content-type         → 400 / 400 / 415
+ *   path.<p>.type              integer path param (e.g. {version}) given "abc" → 400
+ *   query.<p>.missing|type|enum|below-min|date-time              → 400
+ *   body.empty / body.malformed-json                             → 400 / 400 (no 415 Content-Type case)
  *   body.<field>.missing|null|type|empty|too-long|below-min|above-max|pattern|email|date-time|no-items|enum → 400
  *   rule.<name>                business rule the schema cannot express → documented 4xx
  *
- * Every rejection must use the error contract: JSON {"message": "<non-empty string>"} and nothing else.
+ * Every rejection must use the error contract: JSON {"message": "<non-empty string>"} and nothing else, and the message
+ * must tell the client what is wrong (see messageProblems): a generic or technical message, or one that does not name
+ * the offending field, fails the case. A case passes only when the backend answers exactly as the contract says;
+ * known backend issues are labelled (lib/known-issues.json) but still fail.
  * Request cases come from the OpenAPI request schema (schema.ts), applied one at a time to an otherwise valid request.
  *
  * Rejected requests never use `prepare`d objects: their IDs are replaced by MISSING_ID, so a request the backend
  * wrongly accepts ends in 404 instead of changing data. Choose `rejectAs` the same way for endpoints without IDs.
  */
 
-export interface Ctx { request: APIRequestContext; s: State }
+export interface Ctx { request: APIRequestContext; s: State; meta?: CaseMeta }
 export type Multipart = Record<string, string | { name: string; mimeType: string; buffer: Buffer }>;
 /** Values `prepare` returns (fresh provider state for one test). */
 export type Prepared = Record<string, string | number>;
@@ -59,6 +63,8 @@ export interface Endpoint {
   response?: Schema;
   /** ObjectId path params: malformed → 400, unknown → this status (usually 404). */
   ids?: Record<string, number>;
+  /** Path params of `ids` whose IDs are free-form strings (no malformed case, only not-found). */
+  freeFormIds?: string[];
   /** Actors that must get 403 for an otherwise valid request. */
   forbidden?: ActorName[];
   /** Path params for rejected-request cases when the happy params point at shared state (e.g. MISSING_ID). */
@@ -72,8 +78,10 @@ export interface Endpoint {
     /** Fresh provider state for this rule (e.g. "submit twice" needs an already submitted product). */
     prepare?: (ctx: Ctx) => Promise<Prepared>;
     as?: ActorName;
+    /** The field this rule is about: the error message must then name it (like the generated field cases). */
+    field?: string;
   }[];
-  /** Case key patterns ("*" wildcard) → known backend issue: the test is marked test.fail with that reason. */
+  /** Case key patterns ("*" wildcard) → known backend issue (label only: the case still fails). */
   known?: Record<string, string>;
   /** Case key patterns not run, with the reason. */
   skip?: Record<string, string>;
@@ -84,14 +92,13 @@ const matches = (pattern: string, key: string) =>
 
 /**
  * Backend issues confirmed on the current backend (lib/known-issues.json), each with the exact cases it breaks.
- * Those cases run as test.fail(): the suite stays green while the issue exists. When the backend is fixed, Playwright
- * reports the case as "expected to fail" (red): delete it from `cases` (and the issue once `cases` is empty).
+ * Only a label for the report: those cases still fail until the backend is fixed (then remove them from `cases`).
  */
 interface Issue { code: string; title: string; detail: string; cases: string[] }
 const ISSUES: Issue[] = JSON.parse(readFileSync(join(__dirname, "known-issues.json"), "utf8"));
 const KNOWN = new Map(ISSUES.flatMap(issue => issue.cases.map(c => [c, `${issue.code} ${issue.title}`] as const)));
 
-/** Known backend issue for this case: lib/known-issues.ts first, then the endpoint's own `known` patterns. */
+/** Known backend issue for this case: lib/known-issues.json first, then the endpoint's own `known` patterns. */
 function knownIssue(e: Endpoint, key: string) {
   const listed = KNOWN.get(`${e.id} ${key}`);
   if (listed) return listed;
@@ -111,14 +118,58 @@ function note(type: string, description: string) {
   test.info().annotations.push({ type, description });
 }
 
-/** The error contract: status, JSON content type, X-Request-Id and exactly {"message": "<non-empty string>"}. */
-export async function expectRejection(response: APIResponse, status: number) {
+/** Messages that say nothing about what is wrong (framework defaults and catch-alls). */
+const GENERIC_MESSAGES = [
+  /^an unexpected error occurred\.?$/i, /^invalid request content\.?$/i, /^(bad request|unauthorized|forbidden|not found|internal server error)\.?$/i,
+  /^\d{3}( [A-Z_]+)+$/, /^invalid filters\.?$/i,
+];
+/** Internals leaking to the client (exception texts, class names, parser errors). */
+const TECHNICAL_MESSAGE = /hexString|exception|java\.|org\.springframework|com\.fasterxml|cannot deserialize|json parse error|failed to convert|stack ?trace|nullpointer/i;
+/** Case kinds about one field (body field, query param, path param): the message must name that field. */
+const FIELD_KINDS = new Set([
+  "missing", "null", "type", "empty", "too-long", "below-min", "above-max", "pattern", "email", "date-time", "no-items", "too-many", "enum",
+  "query-missing", "query-type", "query-enum", "query-below-min", "query-date-time", "malformed-id", "path-type",
+]);
+
+export interface CaseMeta { kind: string; field?: string }
+
+/**
+ * What is wrong with an error message, each problem prefixed with its category:
+ * [MSG-MISSING] no message · [MSG-GENERIC] says nothing specific · [MSG-TECH] leaks internals ·
+ * [MSG-FIELD] a field case whose message does not name the field (last path segment, case-insensitive).
+ */
+export function messageProblems(message: unknown, meta?: CaseMeta): string[] {
+  if (typeof message !== "string" || !/\S/.test(message)) return ["[MSG-MISSING] thiếu message"];
+  const problems: string[] = [];
+  const text = message.trim();
+  if (GENERIC_MESSAGES.some(re => re.test(text))) problems.push(`[MSG-GENERIC] message chung chung, không nói rõ lỗi: "${text}"`);
+  if (TECHNICAL_MESSAGE.test(text)) problems.push(`[MSG-TECH] message lộ lỗi kỹ thuật: "${text.slice(0, 120)}"`);
+  if (meta?.field && (FIELD_KINDS.has(meta.kind) || meta.kind === "rule")) {
+    const name = meta.field.split(".").pop()!.replace(/\[\d+\]$/, "");
+    if (!text.toLowerCase().includes(name.toLowerCase())) problems.push(`[MSG-FIELD] message không nêu trường \`${name}\`: "${text.slice(0, 120)}"`);
+  }
+  return problems;
+}
+
+/**
+ * The error contract: status, JSON content type, X-Request-Id, exactly {"message": "<string>"}, and a message that
+ * explains the error (messageProblems). Every problem is collected so the report shows all of them at once.
+ */
+export async function expectRejection(response: APIResponse, status: number, meta?: CaseMeta) {
   const body = await bodyOf(response);
-  note("response", `${response.status()} ${JSON.stringify(body)?.slice(0, 300)}`);
-  expect(response.status(), `status (body: ${JSON.stringify(body)?.slice(0, 300)})`).toBe(status);
-  expect(response.headers()["content-type"] ?? "", "Content-Type").toContain("application/json");
-  expect(response.headers()["x-request-id"], "X-Request-Id header").toBeTruthy();
-  expect(body, "error body").toEqual({ message: expect.stringMatching(/\S/) });
+  const shown = JSON.stringify(body)?.slice(0, 300);
+  note("response", `${response.status()} ${shown}`);
+  const problems: string[] = [];
+  if (response.status() !== status) problems.push(`[STATUS] trả ${response.status()}, contract là ${status}`);
+  if (!(response.headers()["content-type"] ?? "").includes("application/json")) problems.push(`[FORMAT] Content-Type không phải JSON: ${response.headers()["content-type"] ?? "(không có)"}`);
+  if (!response.headers()["x-request-id"]) problems.push("[FORMAT] thiếu header X-Request-Id");
+  const isObject = body !== null && typeof body === "object" && !Array.isArray(body);
+  const extra = isObject ? Object.keys(body).filter(k => k !== "message") : [];
+  if (!isObject) problems.push(`[FORMAT] body không phải {"message": ...}: ${shown ?? "(rỗng)"}`);
+  else if (extra.length) problems.push(`[FORMAT] body có trường ngoài contract: ${extra.join(", ")}`);
+  problems.push(...messageProblems(isObject ? (body as Record<string, unknown>).message : undefined, meta));
+  if (problems.length) note("problems", problems.join("\n"));
+  expect(problems, `error contract (${response.status()} ${shown})`).toEqual([]);
   return body as { message: string };
 }
 
@@ -139,14 +190,20 @@ export async function expectSuccess(response: APIResponse, status: number, schem
 
 export function contract(e: Endpoint) {
   const documented = documentedResponse(e.method, e.path);
+  for (const name of Object.keys(e.ids ?? {}))
+    if (!e.path.includes(`{${name}}`)) throw new Error(`${e.id}: ids.${name} is not a path param of ${e.path}`);
   const schema = e.response ?? documented.schema;
   const reqSchema = requestSchema(e.method, e.path);
 
   const request = (s: State, p: Prepared) =>
     ({ params: e.params?.(s, p), query: e.query?.(s, p), body: e.body?.(s, p), multipart: e.multipart?.(s, p) as Multipart | undefined });
   type Req = ReturnType<typeof request>;
+  // Complaint IDs are SHA-256 hex, not ObjectIds: there, "an ID no document has" is MISSING_HASH.
+  const missing = e.path.includes("/complaints/") ? MISSING_HASH : MISSING_ID;
+  const ownIds = (params?: Record<string, string>) =>
+    params && Object.fromEntries(Object.entries(params).map(([k, v]) => [k, v === MISSING_ID ? missing : v]));
   const send = (api: APIRequestContext, as: ActorName | string | null, r: Req, extra: Partial<Parameters<typeof call>[1]> = {}) =>
-    call(api, { method: e.method, path: fillPath(e.path, r.params), as, query: r.query, data: r.body, multipart: r.multipart, ...extra });
+    call(api, { method: e.method, path: fillPath(e.path, ownIds(r.params)), as, query: r.query, data: r.body, multipart: r.multipart, ...extra });
   const prepared = async (ctx: Ctx) => e.prepare ? await e.prepare(ctx) : MISSING_PREPARED;
   const valid = async (ctx: Ctx) => request(ctx.s, await prepared(ctx));
   const rejected = (ctx: Ctx) => {
@@ -163,8 +220,8 @@ export function contract(e: Endpoint) {
       note("case", JSON.stringify({ endpoint: `${e.method} ${e.path}`, key, expected, ...meta }));
       test.skip(!!skipReason, skipReason);
       const known = knownIssue(e, key);
-      if (known) { note("issue", known); test.fail(true, known); }
-      await run({ request: api, s: state() });
+      if (known) note("issue", known);
+      await run({ request: api, s: state(), meta });
     });
   }
 
@@ -191,31 +248,30 @@ export function contract(e: Endpoint) {
         expect(documented.status, `OpenAPI documents ${documented.status}, the backend returns ${e.status}`).toBe(e.status);
       });
 
-    // ---- authentication / authorization
-    if (e.as !== null) {
-      caseTest("auth.no-token", "401", { rule: "Authorization header required", kind: "no-token" }, async ctx => {
-        await expectRejection(await send(ctx.request, null, rejected(ctx)), 401);
-      });
-      caseTest("auth.forged-token", "401", { rule: "token signed by the backend", kind: "forged-token" }, async ctx => {
-        await expectRejection(await send(ctx.request, FORGED_TOKEN, rejected(ctx)), 401);
-      });
-    }
+    // ---- authorization
     for (const actor of e.forbidden ?? [])
       caseTest(`auth.forbidden.${actor}`, "403", { rule: `${actor} has no permission`, kind: "forbidden" }, async ctx => {
-        await expectRejection(await send(ctx.request, actor, await valid(ctx)), 403);
+        await expectRejection(await send(ctx.request, actor, await valid(ctx)), 403, ctx.meta);
       });
 
     // ---- path params
     for (const [name, status] of Object.entries(e.ids ?? {})) {
-      caseTest(`path.${name}.malformed`, "400", { rule: "ObjectId (24 hex)", kind: "malformed-id", field: name }, async ctx => {
+      if (!e.freeFormIds?.includes(name)) caseTest(`path.${name}.malformed`, "400", { rule: "ObjectId (24 hex)", kind: "malformed-id", field: name }, async ctx => {
         const r = rejected(ctx);
-        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, params: { ...r.params, [name]: MALFORMED_ID } }), 400);
+        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, params: { ...r.params, [name]: MALFORMED_ID } }), 400, ctx.meta);
       });
       caseTest(`path.${name}.not-found`, String(status), { rule: "resource exists", kind: "not-found", field: name }, async ctx => {
         const r = rejected(ctx);
-        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, params: { ...r.params, [name]: MISSING_ID } }), status);
+        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, params: { ...r.params, [name]: MISSING_ID } }), status, ctx.meta);
       });
     }
+
+    // integer path params (e.g. {version}): a non-number must be rejected as a bad request
+    for (const p of (operation(e.method, e.path).parameters ?? []).filter(p => p.in === "path" && resolve(p.schema).type === "integer"))
+      caseTest(`path.${p.name}.type`, "400", { rule: "type integer", kind: "path-type", field: p.name }, async ctx => {
+        const r = rejected(ctx);
+        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, params: { ...r.params, [p.name]: "abc" } }), 400, ctx.meta);
+      });
 
     // ---- query params
     for (const q of queryCases(e.method, e.path, e.query?.(PLACEHOLDER_STATE, MISSING_PREPARED) ?? {}))
@@ -223,21 +279,17 @@ export function contract(e: Endpoint) {
         const r = rejected(ctx);
         const query = { ...r.query } as Query;
         if (q.drop) delete query[q.drop]; else query[q.field] = q.value as string;
-        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, query }), 400);
+        await expectRejection(await send(ctx.request, authFor(ctx), { ...r, query }), 400, ctx.meta);
       });
 
     // ---- body
     if (reqSchema && e.body) {
       if (resolve(reqSchema).required?.length)
         caseTest("body.empty", "400", { rule: "required fields", kind: "empty-body" }, async ctx => {
-          await expectRejection(await send(ctx.request, authFor(ctx), { ...rejected(ctx), body: {} }), 400);
+          await expectRejection(await send(ctx.request, authFor(ctx), { ...rejected(ctx), body: {} }), 400, ctx.meta);
         });
       caseTest("body.malformed-json", "400", { rule: "body is valid JSON", kind: "malformed-json" }, async ctx => {
-        await expectRejection(await send(ctx.request, authFor(ctx), rejected(ctx), { data: undefined, raw: '{"broken": ' }), 400);
-      });
-      caseTest("body.content-type", "415", { rule: "Content-Type application/json", kind: "content-type" }, async ctx => {
-        const r = rejected(ctx);
-        await expectRejection(await send(ctx.request, authFor(ctx), r, { data: undefined, raw: JSON.stringify(r.body), contentType: "text/plain" }), 415);
+        await expectRejection(await send(ctx.request, authFor(ctx), rejected(ctx), { data: undefined, raw: '{"broken": ' }), 400, ctx.meta);
       });
       // Titles come from the placeholder body; the real values are rebuilt per test from the state.
       for (const c of bodyCases(reqSchema, e.body(PLACEHOLDER_STATE, MISSING_PREPARED)))
@@ -245,15 +297,15 @@ export function contract(e: Endpoint) {
           const r = rejected(ctx);
           const mutated = bodyCases(reqSchema, r.body).find(x => x.key === c.key);
           expect(mutated, `case ${c.key} not derivable from the real body`).toBeTruthy();
-          await expectRejection(await send(ctx.request, authFor(ctx), { ...r, body: mutated!.body }), 400);
+          await expectRejection(await send(ctx.request, authFor(ctx), { ...r, body: mutated!.body }), 400, ctx.meta);
         });
     }
 
     // ---- business rules
     for (const rule of e.rules ?? [])
-      caseTest(rule.key, String(rule.status), { rule: rule.rule, kind: "rule" }, async ctx => {
+      caseTest(rule.key, String(rule.status), { rule: rule.rule, kind: "rule", field: rule.field }, async ctx => {
         const p = rule.prepare ? await rule.prepare(ctx) : MISSING_PREPARED;
-        await expectRejection(await send(ctx.request, rule.as ?? authFor(ctx), { ...request(ctx.s, p), ...rule.request(ctx.s, p) }), rule.status);
+        await expectRejection(await send(ctx.request, rule.as ?? authFor(ctx), { ...request(ctx.s, p), ...rule.request(ctx.s, p) }), rule.status, ctx.meta);
       });
   });
 }

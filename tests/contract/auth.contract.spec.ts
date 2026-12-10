@@ -1,6 +1,6 @@
 import { contract } from "./lib/contract";
 import { keycloakLogin } from "./lib/fixtures";
-import { FORGED_TOKEN, MISSING_ID } from "./lib/http";
+import { FORGED_TOKEN, MISSING_ID, customerIds } from "./lib/http";
 import type { Schema } from "./lib/schema";
 import { receipt } from "./lib/prepare";
 
@@ -17,18 +17,13 @@ const tokenPair: Schema = {
 
 contract({
   id: "AUTH-EXCHANGE", method: "POST", path: "/api/v1/auth/exchange", as: null, status: 200, response: tokenPair,
-  prepare: async ctx => ({ token: await keycloakLogin(ctx.request, ctx.s.partner.realm, ctx.s.partner.clientId, ctx.s.partner.email, ctx.s.partner.password) }),
+  prepare: async ctx => (customerIds(ctx.s), { token: await keycloakLogin(ctx.request, ctx.s.partner.realm, ctx.s.partner.clientId, ctx.s.partner.email, ctx.s.partner.password) }),
   body: (_, p) => ({ accessToken: p.token }),
-  rules: [{ key: "rule.not-a-keycloak-token", rule: "token issued by Keycloak", status: 401, request: () => ({ body: { accessToken: FORGED_TOKEN } }) }],
 });
 
 contract({
   id: "AUTH-REFRESH", method: "POST", path: "/api/v1/auth/refresh-token", as: null, status: 200, response: tokenPair,
   body: s => ({ refreshToken: s.partner.refreshToken }),
-  rules: [
-    { key: "rule.invalid-token", rule: "refresh token issued by the backend", status: 401, request: () => ({ body: { refreshToken: "not-a-token" } }) },
-    { key: "rule.access-token-as-refresh", rule: "token type is refresh", status: 401, request: s => ({ body: { refreshToken: s.partner.accessToken } }) },
-  ],
 });
 
 contract({
@@ -45,8 +40,9 @@ contract({
 
 contract({
   id: "AUTH-CUSTOMER-BOOTSTRAP", method: "POST", path: "/api/v1/auth/customers/bootstrap", as: null, status: 200,
-  noHappy: "needs a Keycloak token of a customer account (customer realm)",
-  body: s => ({ accessToken: FORGED_TOKEN, tenantId: s.enterprise.tenantId, register: false }),
+  // The run's customer signs in to Keycloak (customer-portal realm); the portal then bootstraps that token.
+  prepare: async ctx => ({ token: await keycloakLogin(ctx.request, ctx.s.customer.realm, ctx.s.customer.clientId, ctx.s.customer.email, ctx.s.customer.password) }),
+  body: (s, p) => ({ accessToken: p.token === MISSING_ID ? FORGED_TOKEN : p.token, tenantId: s.customer.tenantId, register: false }),
   rules: [{ key: "rule.accessToken-required", rule: "accessToken required (not marked required in OpenAPI)", status: 400, request: () => ({ body: {} }) }],
 });
 

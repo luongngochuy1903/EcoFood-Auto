@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { expectRejection } from "./lib/contract";
 import { call, env } from "./lib/http";
+import { IN_SCOPE } from "./lib/scope";
 import { openapi } from "./lib/schema";
 
-/** Conventions every endpoint shares, the OpenAPI snapshot itself, and coverage of this suite. */
+/** Conventions every endpoint shares, the OpenAPI snapshot itself, and coverage of this suite (scope: lib/scope.ts). */
 
 test("CONV unknown-route → 404 error contract", async ({ request }) => {
   await expectRejection(await call(request, { path: "/api/v1/does-not-exist", as: "enterprise" }), 404);
@@ -52,14 +53,16 @@ test("CONV openapi-snapshot → live /v3/api-docs matches the snapshot", async (
   expect(diff, "differences between the live OpenAPI document and tests/contract/openapi.json").toEqual([]);
 });
 
-test("CONV coverage → every documented operation has a contract declaration", () => {
+test("CONV coverage → exactly the FE-called operations and the partner APIs have a contract declaration", () => {
   const declared = new Set<string>();
   for (const file of readdirSync(__dirname).filter(f => f.endsWith(".contract.spec.ts"))) {
     const source = readFileSync(join(__dirname, file), "utf8");
-    for (const m of source.matchAll(/method: "(\w+)", path: "([^"]+)"/g)) declared.add(`${m[1]} ${m[2]}`);
-    for (const m of source.matchAll(/\["[\w-]+", "([\w-]+)"\]/g)) declared.add(`GET /api/v1/dashboard/${m[1]}`);
+    for (const m of source.matchAll(/id: "[\w-]+", method: "(\w+)", path: "([^"]+)"/g)) declared.add(`${m[1]} ${m[2]}`);
+    // The dashboard selection endpoints are declared in one loop: [["DSH-SUMMARY", "summary"], ...].
+    for (const m of source.matchAll(/\["DSH-[\w-]+", "([\w-]+)"\]/g)) declared.add(`GET /api/v1/dashboard/${m[1]}`);
   }
-  const missing = Object.entries(openapi.paths).flatMap(([path, ops]) => Object.keys(ops).map(m => `${m.toUpperCase()} ${path}`))
-    .filter(op => !declared.has(op));
-  expect(missing, "operations without a contract() declaration").toEqual([]);
+  const documented = new Set(Object.entries(openapi.paths).flatMap(([path, ops]) => Object.keys(ops).map(m => `${m.toUpperCase()} ${path}`)));
+  expect([...IN_SCOPE].filter(op => !documented.has(op)), "in-scope operations missing from the OpenAPI snapshot").toEqual([]);
+  expect([...IN_SCOPE].filter(op => !declared.has(op)), "in-scope operations without a contract() declaration").toEqual([]);
+  expect([...declared].filter(op => !IN_SCOPE.has(op)), "declarations outside the scope (not called by the FE)").toEqual([]);
 });

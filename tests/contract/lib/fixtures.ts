@@ -87,6 +87,50 @@ export async function activateAdmin(request: APIRequestContext, runId: string, t
   return password;
 }
 
+// ---------------------------------------------------------------- customer account
+
+export interface CustomerLogin { email: string; password: string; tenantId: string; realm: string; clientId: string; keycloakId: string }
+
+/**
+ * A customer account created the way a distribution partner does it: POST /api/v1/external/customer with an email
+ * (the backend creates the Keycloak user under its customer-portal onboarding tenant). Instead of the verification
+ * email + first-login password change, the Keycloak Admin API marks only this user verified and sets a password.
+ * The email starts with the run ID: that is how the teardown recognises the account as this run's.
+ */
+export async function createCustomer(request: APIRequestContext, as: string, runId: string): Promise<CustomerLogin> {
+  const email = `${runId}c${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase();
+  await expectStatus(await call(request, { method: "POST", path: "external/customer", as, data: { email } }), 200);
+  const { tenantId } = await expectStatus(await call(request, { path: "auth/customers/default-tenant", as: null }), 200);
+  const config = await expectStatus(await call(request, { path: "auth/customers/config", as: null, query: { tenantId } }), 200);
+  const token = await keycloakAdminToken(request);
+  const admin = (path: string) => new URL(`/admin/realms/${encodeURIComponent(config.realm)}${path}`, env("E2E_KEYCLOAK_URL")).href;
+  const headers = { Authorization: `Bearer ${token}` };
+  let keycloakId = "";
+  await expect.poll(async () => {
+    const users = await (await request.get(admin("/users"), { headers, params: { email, exact: "true" } })).json();
+    keycloakId = users[0]?.id ?? "";
+    return keycloakId;
+  }, { message: "Keycloak user of " + email, timeout: 30_000 }).not.toBe("");
+  // The customer-portal realm's user profile requires firstName/lastName: without them Keycloak refuses the login
+  // ("account is not fully set up"). The portal collects them on first login; the test sets them here.
+  expect((await request.put(admin(`/users/${keycloakId}`), { headers,
+    data: { email, firstName: "Contract", lastName: "Customer", emailVerified: true, requiredActions: [] } })).status()).toBe(204);
+  const password = randomUUID() + "aB9!";
+  expect((await request.put(admin(`/users/${keycloakId}/reset-password`), { headers,
+    data: { type: "password", value: password, temporary: false } })).status()).toBe(204);
+  return { email, password, tenantId, realm: config.realm, clientId: config.clientId, keycloakId };
+}
+
+/** The customer portal's login: Keycloak password grant → POST /auth/customers/bootstrap → POST /auth/exchange. */
+export async function customerLogin(request: APIRequestContext, c: CustomerLogin): Promise<Actor> {
+  const keycloakToken = await keycloakLogin(request, c.realm, c.clientId, c.email, c.password);
+  await expectStatus(await call(request, { method: "POST", path: "auth/customers/bootstrap", as: null,
+    data: { accessToken: keycloakToken, tenantId: c.tenantId, register: false } }), 200);
+  const body = await expectStatus(await call(request, { method: "POST", path: "auth/exchange", as: null, data: { accessToken: keycloakToken } }), 200);
+  const claims = JSON.parse(Buffer.from(body.accessToken.split(".")[1], "base64url").toString());
+  return { accessToken: body.accessToken, refreshToken: body.refreshToken, userId: claims.sub, tenantId: claims.tenantId, roles: claims.roles ?? [] };
+}
+
 // ---------------------------------------------------------------- business fixtures
 
 let counter = 0;
@@ -117,8 +161,8 @@ export function planBody(name: string, productId: string, productVersion: number
   };
 }
 
-export const saleBody = (planId: string, quantity = 1) => ({
-  transaction: { invoices: [{ items: [{ planId, quantity }] }] },
+export const saleBody = (planId: string, quantity = 1, invoiceHolder?: Record<string, string>) => ({
+  transaction: { invoices: [{ ...(invoiceHolder ? { invoiceHolder } : {}), items: [{ planId, quantity }] }] },
 });
 
 type Who = { request: APIRequestContext; as: string; runId: string };
@@ -180,7 +224,7 @@ export async function createApprovedPlan(who: Who, propositionId: string, produc
 const RUN_REFERENCES: Record<string, string[]> = {
   tenant: ["_id", "party_to_party_relation.to_party_identifier"],
   enterprise: ["_id"],
-  app_user: ["party_to_party_relation.to_party_identifier"],
+  app_user: ["_id", "party_to_party_relation.to_party_identifier"],
   user_role: ["user_identifier", "tenant_identifier"],
   user_group_entity: ["user_identifier"],
   group: ["_id", "party_to_party_relation.to_party_identifier"],
@@ -228,6 +272,10 @@ export async function purgeRunData(runId: string, records: Record<string, string
     const named = await db.collection("tenant").find({ tenant_name: new RegExp("^" + runId) }).project({ _id: 1 }).limit(501).toArray();
     if (named.length > 500) throw new Error(`Cleanup refused: over 500 tenants named after run ${runId}`);
     named.forEach(doc => ids.add(String(doc._id).toLowerCase()));
+    // Customer accounts of the run (shared customer-portal tenant): their email starts with the run ID.
+    const customers = await db.collection("app_user").find({ email: new RegExp("^" + runId, "i") }).project({ _id: 1 }).limit(101).toArray();
+    if (customers.length > 100) throw new Error(`Cleanup refused: over 100 customer accounts match run ${runId}`);
+    customers.forEach(doc => ids.add(String(doc._id).toLowerCase()));
     for (let pass = 0, before = -1; pass < 8 && ids.size !== before; pass++) {
       before = ids.size;
       const values = [...ids].flatMap(id => [id, new ObjectId(id)]);
@@ -300,12 +348,36 @@ export async function purgeRunRealms(request: APIRequestContext, runId: string, 
   return deleted;
 }
 
+/**
+ * The run's customer accounts (the setup's, plus any a POST /external/customer case created) live in the shared
+ * customer-portal realm, which must stay: only users whose username starts with the run ID are deleted.
+ */
+export async function purgeRunCustomer(request: APIRequestContext, runId: string, records: Record<string, string>) {
+  const realm = records.customerRealmName;
+  if (!realm) return {};
+  const token = await keycloakAdminToken(request);
+  const base = new URL(`/admin/realms/${encodeURIComponent(realm)}/users`, env("E2E_KEYCLOAK_URL")).href;
+  const headers = { Authorization: `Bearer ${token}` };
+  const found: { id: string; username?: string }[] = await (await request.get(base, { headers, params: { search: runId, max: 101 } })).json();
+  const owned = found.filter(user => String(user.username ?? "").toLowerCase().startsWith(runId.toLowerCase()));
+  if (owned.length > 100) throw new Error(`Cleanup refused: over 100 customer users match run ${runId} in ${realm}`);
+  let deleted = 0;
+  for (const user of owned) {
+    const response = await request.delete(`${base}/${encodeURIComponent(user.id)}`, { headers });
+    expect([204, 404], `DELETE Keycloak customer ${user.username}`).toContain(response.status());
+    if (response.status() === 204) deleted++;
+  }
+  return { ["keycloak customer " + realm]: deleted };
+}
+
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
 /** Tenants: only this run's (named after runId), never ECO. Users: only those whose every tenant is this run's. */
 function ownedByRun(collection: string, doc: Document, ids: Set<string>, runId: string) {
   if (collection === "tenant")
     return doc.partner_type?.partner_type_code !== "ECO" && String(doc.tenant_name ?? "").startsWith(runId);
+  // The run's customer lives under the shared customer-portal tenant: recognised by its email, which starts with the run ID.
+  if (collection === "app_user" && String(doc.email ?? "").toLowerCase().startsWith(runId.toLowerCase())) return true;
   if (collection === "app_user")
     return (doc.party_to_party_relation ?? []).every((r: { to_party_identifier?: unknown }) =>
       r.to_party_identifier == null || ids.has(String(r.to_party_identifier)));

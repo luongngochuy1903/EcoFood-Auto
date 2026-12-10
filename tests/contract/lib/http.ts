@@ -17,7 +17,7 @@ export function env(name: string) {
   return value;
 }
 
-export type ActorName = "eco" | "enterprise" | "partner";
+export type ActorName = "eco" | "enterprise" | "partner" | "customer";
 
 export interface Actor {
   accessToken: string;
@@ -30,16 +30,24 @@ export interface Actor {
 /** Provider state the setup creates through the API; every ID here belongs to this run. */
 export interface State {
   runId: string;
+  /** Why the customer part of the setup failed (customer cases then fail with it). */
+  customerError?: string;
   /** Tenant / enterprise IDs and Keycloak realms of the run: the teardown deletes everything that hangs off them. */
   records: Record<string, string>;
   eco: Actor;
   enterprise: Actor & { enterpriseId: string; name: string; domainUrl: string; email: string; realm: string; clientId: string; password: string };
   partner: Actor & { name: string; domainUrl: string; email: string; realm: string; clientId: string; password: string };
+  /**
+   * A customer account created like a distribution partner does it (POST /api/v1/external/customer), under the
+   * backend's customer-portal onboarding tenant. tenantId is that tenant; realm/clientId are its Keycloak login.
+   */
+  customer: Actor & { email: string; realm: string; clientId: string; password: string; keycloakId: string };
   ids: {
     productId: string; productVersion: number; propositionId: string; planId: string;
     orchestratorId: string; invoiceId: string; darId: string; roleId: string; permissionId: string;
-    /** The run's one catalog publication (PUBLISHED, granted to the partner) and the partner's credential. */
-    catalogId: string; catalogVersion: number; catalogCredential: string;
+    /** The customer's invoice (sold by the partner with invoiceHolder.email = the customer's email), its TENANT
+     * complaint (queued to the partner tenant) and the notification that complaint produced ("" if none arrived). */
+    customerInvoiceId: string; complaintId: string; complaintEventId: string; notificationId: string;
   };
 }
 
@@ -52,11 +60,13 @@ const login = { name: "placeholder", domainUrl: "placeholder.localhost", email: 
 export const PLACEHOLDER_STATE: State = {
   runId: "placeholder", records: {},
   eco: actor, enterprise: { ...actor, ...login, enterpriseId: "000000000000000000000003" }, partner: { ...actor, ...login },
+  customer: { ...actor, email: login.email, realm: login.realm, clientId: login.clientId, password: login.password, keycloakId: "placeholder" },
   ids: {
     productId: "000000000000000000000004", productVersion: 1, propositionId: "000000000000000000000005",
     planId: "000000000000000000000006", orchestratorId: "000000000000000000000007", invoiceId: "000000000000000000000008",
     darId: "000000000000000000000009", roleId: "00000000000000000000000a", permissionId: "00000000000000000000000b",
-    catalogId: "00000000000000000000000c", catalogVersion: 1, catalogCredential: "Catalog placeholder",
+    customerInvoiceId: "00000000000000000000000d", complaintId: "00000000000000000000000e", complaintEventId: "00000000000000000000000f",
+    notificationId: "000000000000000000000010",
   },
 };
 
@@ -71,6 +81,11 @@ export function saveState(value: Partial<State>) {
 
 export function tokenOf(actor: ActorName | null | string): string | null {
   if (actor === null) return null;
+  if (actor === "customer") {
+    const s = state();
+    if (!s.customer?.accessToken) throw new Error("Customer setup failed: " + (s.customerError ?? "no customer account"));
+    return s.customer.accessToken;
+  }
   if (actor === "eco" || actor === "enterprise" || actor === "partner") return state()[actor].accessToken;
   return actor;
 }
@@ -80,9 +95,18 @@ export function readRequestIds() {
     ? [...new Set(readFileSync(REQUEST_IDS_FILE, "utf8").split(/\r?\n/).filter(Boolean))] : [];
 }
 
+/** The customer-side IDs of the state; fails the case with the setup's reason when the customer setup did not finish. */
+export function customerIds(s: State) {
+  if (s.customerError || (s.runId !== "placeholder" && !s.customer?.accessToken))
+    throw new Error("Customer setup failed: " + (s.customerError ?? "no customer account"));
+  return s.ids;
+}
+
 /** A well-formed ObjectId that no document has. */
 export const MISSING_ID = "000000000000000000000000";
 export const MALFORMED_ID = "not-an-object-id";
+/** Complaints (and their events) are identified by a SHA-256 hex string: the well-formed ID no complaint has. */
+export const MISSING_HASH = "0".repeat(64);
 /** A JWT with a valid shape whose signature the backend never issued. */
 export const FORGED_TOKEN = [
   Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url"),

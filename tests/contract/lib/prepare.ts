@@ -5,7 +5,7 @@ import {
   createApprovedPlan, createApprovedProduct, createPlan, createProduct, createProposition, newEmail, submitPlan, submitProduct,
   uniqueCode, uniqueName,
 } from "./fixtures";
-import { type ActorName, call, expectStatus } from "./http";
+import { type ActorName, call, customerIds, expectStatus } from "./http";
 
 /** Fresh provider state for one test (used as Endpoint.prepare), always owned by this run's tenants. */
 
@@ -108,43 +108,6 @@ export const receipt = async (ctx: Ctx): Promise<Prepared> => {
   return { token: issued.token };
 };
 
-// ---------------------------------------------------------------- catalog publications (Enterprise)
-
-export const catalogDraft = (s: Ctx["s"]) => {
-  const now = Date.now();
-  return {
-    apiKey: `${s.runId}-${randomUUID().slice(0, 8)}`, name: uniqueName(s.runId, "cat"), catalogType: "PRODUCT", version: 1,
-    selections: [{ propositionId: s.ids.propositionId, planId: s.ids.planId }], partnerIds: [s.partner.tenantId],
-    policy: { startsAt: new Date(now - 60_000).toISOString(), expiresAt: new Date(now + 30 * 864e5).toISOString(), maxPageSize: 50 },
-  };
-};
-
-const catalogStep = async (ctx: Ctx, id: string, step: string, revision: number) =>
-  expectStatus(await call(ctx.request, { method: "POST", as: "enterprise", path: `catalog-publications/${id}/${step}`, data: { revision } }), 200);
-
-export const draftCatalog = async (ctx: Ctx): Promise<Prepared> => {
-  const created = await expectStatus(await call(ctx.request, { method: "POST", path: "catalog-publications", as: "enterprise", data: catalogDraft(ctx.s) }), 201);
-  return { catalogId: created.id, revision: created.revision, apiKey: created.apiKey, version: created.version };
-};
-
-export const validatedCatalog = async (ctx: Ctx): Promise<Prepared> => {
-  const p = await draftCatalog(ctx);
-  return { ...p, revision: (await catalogStep(ctx, String(p.catalogId), "validate", Number(p.revision))).revision };
-};
-
-export const publishedCatalog = async (ctx: Ctx): Promise<Prepared> => {
-  const p = await validatedCatalog(ctx);
-  return { ...p, revision: (await catalogStep(ctx, String(p.catalogId), "publish", Number(p.revision))).revision };
-};
-
-/** A published catalog plus the Partner's credential ("Catalog <token>") for the external API. */
-export const catalogCredential = async (ctx: Ctx): Promise<Prepared> => {
-  const p = await publishedCatalog(ctx);
-  const grant = await expectStatus(await call(ctx.request, { method: "POST", as: "enterprise", path: `catalog-publications/${p.catalogId}/partners`,
-    data: { revision: p.revision, partnerId: ctx.s.partner.tenantId, expiresAt: new Date(Date.now() + 864e5).toISOString() } }), 200);
-  return { ...p, credential: grant.credential, revision: p.revision as number + 1 };
-};
-
 export const notificationRuleBody = (runId: string) => ({
   name: uniqueName(runId, "rule"), eventType: "COMPLAINT_CREATED", enabled: true,
   // Every recipients list must be sent: the backend cannot read a partial recipients object.
@@ -161,4 +124,24 @@ export const notificationRule = async (ctx: Ctx): Promise<Prepared> => {
 export const firstAuditEvent = async (ctx: Ctx): Promise<Prepared> => {
   const page = await expectStatus(await call(ctx.request, { path: "audit-events", as: "enterprise", query: { size: 1 } }), 200);
   return { auditId: page.content[0].id };
+};
+
+// ---------------------------------------------------------------- customer & complaints (see contract.setup.ts customer())
+
+/** The complaint body a customer sends: TENANT, so it is queued to the invoice's tenant (the run's partner), never ECO. */
+export const complaintBody = (s: Ctx["s"]) =>
+  ({ complaintType: "TENANT", invoiceId: customerIds(s).customerInvoiceId, subject: "Contract", description: "Contract test", requestId: randomUUID() });
+
+/** A fresh complaint of the run's customer (handling it changes its state, so each case gets its own). */
+export const complaint = async (ctx: Ctx): Promise<Prepared> => {
+  const created = await expectStatus(await call(ctx.request, { method: "POST", path: "customers/me/complaints", as: "customer",
+    data: complaintBody(ctx.s) }), 201);
+  const view = created.complaint ?? created;
+  return { complaintId: view.id, revision: view.revision };
+};
+
+/** The customer's current profile revision (optimistic locking on PUT /customers/me). */
+export const customerProfile = async (ctx: Ctx): Promise<Prepared> => {
+  const me = await expectStatus(await call(ctx.request, { path: "customers/me", as: "customer" }), 200);
+  return { revision: me.revision };
 };

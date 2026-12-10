@@ -84,11 +84,6 @@ contract({
 });
 
 contract({
-  id: "PLAN-GET", method: "GET", path: "/api/v1/propositions/{id}/plans/{planId}", as: "enterprise", status: 200,
-  params: s => ({ id: s.ids.propositionId, planId: s.ids.planId }), ids: { id: 404, planId: 404 },
-});
-
-contract({
   id: "PLAN-DIRECTORY", method: "GET", path: "/api/v1/propositions/{id}/plans/directory", as: "enterprise", status: 200,
   params: s => ({ id: s.ids.propositionId }), query: () => ({ page: 0, size: 20 }), ids: { id: 404 },
 });
