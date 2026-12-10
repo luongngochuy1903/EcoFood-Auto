@@ -1,51 +1,52 @@
 # EcoFood Automation Test
 
-Flow 01–03 kiểm tra frontend image. Flow 04–06 kiểm tra nghiệp vụ trên staging.
+Ba smoke test kiểm tra frontend image (flow 01–03) và ba flow nghiệp vụ (flow 04–06). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa đủ helper nó cần, không import file nào khác. Khi sửa một helper dùng chung (login, onboard, `pick`...), sửa ở cả các file có helper đó. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
 
-## Chạy ba flow nghiệp vụ
+| Flow | Bước |
+|---|---|
+| 04 | Onboard Enterprise (ECO Admin) → Verify Email → Enterprise Admin Login → onboard Ecosystem Partner → Partner Admin Login |
+| 05 | Flow 04 → Create Product → Approve Product → Create Proposition → Create Plan (submit + approve) → Partner tạo Sale Orchestrator |
+| 06 | Flow 05 → Submit Transaction (200) → Data Access Rules → Verify Dashboard (Enterprise và Ecosystem Partner) |
 
-Điền các biến trong `.env.example` vào `.env` local và đặt `E2E_BUSINESS=1`. Chạy từ repo automation với Node 20.6 trở lên:
+Chi tiết theo source hiện tại:
+
+- **Product:** wizard 5 bước (Type → Definition → Ingredients → Recipe → Submit). "Submit for review" tạo và gửi duyệt. Approve ở bước cuối của trang chi tiết (`POST /products/{id}/processes/{version}/approve`).
+- **Proposition:** tạo từ nút "Create Proposition" của Product, không còn submit/approve.
+  - Chỉ tiêu chung: doanh thu quý hiện tại = 1000.
+  - Chỉ tiêu riêng của partner ("+ Indicators"): doanh thu quý hiện tại = 400.
+- **Plan:** wizard 4 bước. Chi phí và giá bán nằm ở bước Costing (5 chi phí = 1, giá bán = 100). Sau khi lưu thì "Submit Plan for Review", rồi Enterprise "Approve Plan".
+- **Sale Orchestrator:** Partner Admin tạo ở tab "Sale Orchestrator" của Proposition (Name + Plans → Save). Không còn bước validate/activate.
+- **Transaction:** Partner Admin gọi `POST /api/v1/sales/transactions` với 1 đơn vị Plan. Kỳ vọng HTTP 200 và invoice `ACCEPTED`. Không còn dùng HashCore.
+- **Data Access Rules:** Enterprise Admin tạo 2 rule Business Dashboard (Full Access):
+  - rule trên tenant Enterprise, gán cho Enterprise Admin;
+  - rule trên tenant Partner, gán cho Enterprise Admin và Partner Admin.
+- **Dashboard** (`/manager`), kiểm tra cả qua API lẫn UI:
+  - Enterprise chọn chính mình: Expected = chỉ tiêu chung (1000).
+  - Enterprise chọn Partner: Expected = chỉ tiêu của Partner (400).
+  - Partner Admin xem dashboard của mình: Expected = 400.
+
+  Actual revenue = số tiền hóa đơn, sales volume = 1.
+
+Mọi dropdown của form (Partner type, Country, Distribution partners, Country of Sale, Business Entity, Entity Type, Users) là `CoreSelect` / `CoreMultiSelect` của `@thinh-17/fe-core`, gồm nút trigger và listbox. Không dùng `selectOption` cho các dropdown này. Hãy dùng helper `pick` / `multiPick`.
+
+## Chạy
+
+1. Cài dependency: `npm ci`, sau đó `npx playwright install chromium`.
+2. Điền `.env` theo `.env.example`. `E2E_ADMIN_EMAIL` và `E2E_ADMIN_PASSWORD` là tài khoản EcoFood Admin (ECO).
+3. Chọn môi trường:
+   - `E2E_ENV_MODE=existing`: dùng backend/frontend đang chạy. Dữ liệu tạo ra được giữ lại.
+   - Mặc định là stack Compose riêng theo run ID (`E2E_COMPOSE_FILE`). Adapter kiểm tra Enterprise và Invoice trong Mongo bằng mongosh rồi dọn project.
+   - Với staging quản lý riêng, đặt `E2E_LIFECYCLE_SCRIPT`. Script nhận action (`verify-environment`, `verify-enterprise`, `verify-invoice`, `cleanup`) và run ID qua argv, ID tài nguyên qua JSON trên stdin.
+4. Backend cần bản có Business Dashboard tính Expected từ Proposition. Expected chọn theo loại tenant được chọn: Enterprise/Regional dùng chỉ tiêu chung, Brand/Ecosystem Partner dùng chỉ tiêu riêng.
 
 ```powershell
-npm ci
-npx playwright install chromium
-node --env-file=.env ./node_modules/@playwright/test/cli.js test "flow-0[456]" --workers=1
+$env:E2E_BUSINESS = "1"
+try {
+    node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-06-sale-dashboard.spec.ts --workers=1
+} finally {
+    Remove-Item Env:E2E_BUSINESS
+}
+npm run test:report
 ```
 
-- **04** tạo enterprise tenant qua API. Cần token onboarding, frontend wildcard (ví dụ `E2E_TENANT_BASE_URL=https://staging.example.test`), SMTP của realm mới gửi được email tới TempMail.Plus (fexpost.com). Script đọc thư theo người nhận, đặt mật khẩu rồi đăng nhập trong browser context mới.
-- **05** dùng token nội bộ của enterprise và người duyệt, brand và distribution partner hợp lệ của enterprise. Region phải khớp quốc gia của partner. Test kiểm tra các API ghi dữ liệu và đọc lại plan.
-- **06** dùng URL POST, headers và request JSON thực tế của HashCore sandbox. Gắn `{{invoiceNumber}}` vào trường được ánh xạ thành số hóa đơn EcoFood. Payload phải tạo một hóa đơn trong kỳ hiện tại. Token đọc transaction phải thuộc tenant POS. Dùng một tenant/proposition riêng để so dashboard trước và sau khi KPI worker xử lý. Assertion kiểm tra API Business Dashboard.
-
-Khi chạy trên CI, truyền các biến từ staging secrets/variables vào bước Playwright. Nếu thiếu cờ bật, ba flow được báo skipped. Dữ liệu lưu ở staging sau test; dùng tenant/DB có thể reset. Áp dụng chính sách dọn dữ liệu của môi trường cho realm, mailbox và các bản ghi nghiệp vụ.
-
-## First-time setup (required)
-
-```powershell
-npm install -D @playwright/test@latest
-npx playwright install chromium
-```
-
-Commit `package.json` và `package-lock.json` vừa tạo. GitHub Actions dùng `npm ci`, nên **phải có** `package-lock.json` trước khi bật CD.
-
-## Local Vite
-
-Terminal 1: `npm run dev` trong repo FE.
-
-Terminal 2 trong repo Automation:
-
-```powershell
-$env:PLAYWRIGHT_BASE_URL="http://localhost:5173"
-npx playwright test
-```
-
-Flow 02 yêu cầu JS bundle trong HTML; Vite dev dùng script `/src/main.jsx` hoặc `/src/main.tsx`, vì vậy **Flow 02 chủ yếu dành cho Docker image đã build**. Để test đúng với CD, chạy frontend image tại `http://127.0.0.1:8080`.
-
-## GitHub Actions
-
-1. Tạo repo `thinh-17/EcoFood-Automation-Test`; push các file này và `package-lock.json`.
-2. Trong repo FE thêm secret `AUTOMATION_REPO_READ_TOKEN` (fine-grained PAT chỉ có Contents: Read trên repo Automation), nếu repo Automation là private.
-3. Nếu repo Automation public, xóa `token: ...` trong bước checkout Automation ở FE workflow.
-4. Workflow FE checkout repo Automation trên `main`, pull Docker image từ GHCR, chạy 3 flow, rồi mới deploy Azure VM nếu pass.
-5. Giữ repository Automation được kiểm soát quyền ghi. Với production gate nên pin ref vào tag/commit SHA đã review thay vì branch `main`.
-
-**Security**: Docker FE hiện được build với API/Keycloak production. Các flow này không ghi dữ liệu và browser test tắt JS. Không dùng test nghiệp vụ tạo dữ liệu cho đến khi cấu hình staging riêng (VITE_API_BASE_URL, VITE_KEYCLOAK_BASE_URL, Backend, Keycloak, database).
+Đổi tên file spec để chạy flow 04 hoặc 05. Thêm `--headed` để xem trình duyệt. Trace và ảnh lỗi có thể chứa dữ liệu của phiên test, nên chỉ cấp quyền xem artifact cho nhóm test.
