@@ -73,6 +73,8 @@ export interface Endpoint {
   rejectAs?: ActorName | null;
   /** Business rules the schema cannot express: request overrides on top of the (rejected) base request. */
   rules?: {
+    /** The generic message ("Unauthorized") is the intended answer for this rule. */
+    genericMessage?: boolean;
     key: string; rule: string; status: number;
     request: Build<{ params?: Record<string, string>; query?: Query; body?: unknown; multipart?: Multipart }>;
     /** Fresh provider state for this rule (e.g. "submit twice" needs an already submitted product). */
@@ -131,7 +133,7 @@ const FIELD_KINDS = new Set([
   "query-missing", "query-type", "query-enum", "query-below-min", "query-date-time", "malformed-id", "path-type",
 ]);
 
-export interface CaseMeta { kind: string; field?: string }
+export interface CaseMeta { kind: string; field?: string; genericMessage?: boolean }
 
 /**
  * What is wrong with an error message, each problem prefixed with its category:
@@ -142,7 +144,7 @@ export function messageProblems(message: unknown, meta?: CaseMeta): string[] {
   if (typeof message !== "string" || !/\S/.test(message)) return ["[MSG-MISSING] thiếu message"];
   const problems: string[] = [];
   const text = message.trim();
-  if (GENERIC_MESSAGES.some(re => re.test(text))) problems.push(`[MSG-GENERIC] message chung chung, không nói rõ lỗi: "${text}"`);
+  if (!meta?.genericMessage && GENERIC_MESSAGES.some(re => re.test(text))) problems.push(`[MSG-GENERIC] message chung chung, không nói rõ lỗi: "${text}"`);
   if (TECHNICAL_MESSAGE.test(text)) problems.push(`[MSG-TECH] message lộ lỗi kỹ thuật: "${text.slice(0, 120)}"`);
   if (meta?.field && (FIELD_KINDS.has(meta.kind) || meta.kind === "rule")) {
     const name = meta.field.split(".").pop()!.replace(/\[\d+\]$/, "");
@@ -214,7 +216,7 @@ export function contract(e: Endpoint) {
   const rejectAs = e.rejectAs !== undefined ? e.rejectAs : e.credential ? e.credential(PLACEHOLDER_STATE, MISSING_PREPARED) : e.as;
   const authFor = (ctx: Ctx) => e.rejectAs === undefined && e.credential ? e.credential(ctx.s, MISSING_PREPARED) : rejectAs;
 
-  function caseTest(key: string, expected: string, meta: { rule: string; kind: string; field?: string }, run: (ctx: Ctx) => Promise<void>) {
+  function caseTest(key: string, expected: string, meta: CaseMeta & { rule: string }, run: (ctx: Ctx) => Promise<void>) {
     const skipReason = Object.entries(e.skip ?? {}).find(([pattern]) => matches(pattern, key))?.[1];
     test(`${e.id} ${key} → ${expected}`, async ({ request: api }) => {
       note("case", JSON.stringify({ endpoint: `${e.method} ${e.path}`, key, expected, ...meta }));
@@ -227,8 +229,8 @@ export function contract(e: Endpoint) {
 
   test.describe(`${e.id} ${e.method} ${e.path}`, () => {
     // ---- happy
-    if (e.noHappy) caseTest("happy", String(e.status), { rule: "valid request", kind: "happy" }, async () => { test.skip(true, e.noHappy); });
-    else {
+    // noHappy: the success call cannot be made safely (the reason is its value), so no happy case is generated.
+    if (!e.noHappy) {
       caseTest("happy", `${e.status} + schema`, { rule: "valid request", kind: "happy" }, async ctx => {
         const p = await prepared(ctx);
         const response = await send(ctx.request, e.credential ? e.credential(ctx.s, p) : e.as, request(ctx.s, p));
@@ -303,7 +305,7 @@ export function contract(e: Endpoint) {
 
     // ---- business rules
     for (const rule of e.rules ?? [])
-      caseTest(rule.key, String(rule.status), { rule: rule.rule, kind: "rule", field: rule.field }, async ctx => {
+      caseTest(rule.key, String(rule.status), { rule: rule.rule, kind: "rule", field: rule.field, genericMessage: rule.genericMessage }, async ctx => {
         const p = rule.prepare ? await rule.prepare(ctx) : MISSING_PREPARED;
         await expectRejection(await send(ctx.request, rule.as ?? authFor(ctx), { ...request(ctx.s, p), ...rule.request(ctx.s, p) }), rule.status, ctx.meta);
       });

@@ -613,114 +613,6 @@
         }
       }
     },
-    "/api/v1/notifications/rules/{id}": {
-      "get": {
-        "tags": [
-          "notification-controller"
-        ],
-        "operationId": "rule",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationRuleView"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "notification-controller"
-        ],
-        "operationId": "update_3",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RuleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationRuleView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/notifications/rules/{id}/enabled": {
-      "put": {
-        "tags": [
-          "notification-controller"
-        ],
-        "operationId": "enable",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnabledRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationRuleView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/data-access-rules/{id}": {
       "get": {
         "tags": [
@@ -754,7 +646,7 @@
         "tags": [
           "data-access-rule-controller"
         ],
-        "operationId": "update_4",
+        "operationId": "update_3",
         "parameters": [
           {
             "name": "id",
@@ -804,8 +696,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK"
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -833,7 +725,7 @@
         "tags": [
           "customer-controller"
         ],
-        "operationId": "update_5",
+        "operationId": "update_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -858,74 +750,6 @@
         }
       }
     },
-    "/api/v1/catalog-publications/{id}": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "detail_1",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "update_6",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Draft"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/users": {
       "post": {
         "tags": [
@@ -943,8 +767,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -992,67 +816,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v1/transactions/{invoiceId}/customer-receipt": {
-      "post": {
-        "tags": [
-          "customer-receipt-controller"
-        ],
-        "operationId": "issue",
-        "parameters": [
-          {
-            "name": "invoiceId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IssueRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Issued"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "customer-receipt-controller"
-        ],
-        "operationId": "revoke",
-        "parameters": [
-          {
-            "name": "invoiceId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
           }
         }
       }
@@ -1110,8 +873,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1239,8 +1002,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1373,8 +1136,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1413,8 +1176,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1493,8 +1256,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1541,8 +1304,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1777,8 +1540,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1838,8 +1601,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -1995,8 +1758,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -2025,8 +1788,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -2101,57 +1864,6 @@
         }
       }
     },
-    "/api/v1/notifications/rules": {
-      "get": {
-        "tags": [
-          "notification-controller"
-        ],
-        "operationId": "rules",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationRuleView"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "notification-controller"
-        ],
-        "operationId": "create_3",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RuleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationRuleView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/groups": {
       "post": {
         "tags": [
@@ -2169,8 +1881,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -2207,8 +1919,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
@@ -2225,7 +1937,7 @@
         "tags": [
           "external-customer-controller"
         ],
-        "operationId": "issue_1",
+        "operationId": "issue",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2255,7 +1967,7 @@
         "tags": [
           "data-access-rule-controller"
         ],
-        "operationId": "create_4",
+        "operationId": "create_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2267,42 +1979,12 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/DataAccessRuleResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/customers/me/invoices/claim": {
-      "post": {
-        "tags": [
-          "customer-receipt-controller"
-        ],
-        "operationId": "claim",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TokenRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Claimed"
                 }
               }
             }
@@ -2370,7 +2052,7 @@
         "tags": [
           "complaint-controller"
         ],
-        "operationId": "create_5",
+        "operationId": "create_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2507,304 +2189,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ComplaintView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "list_2",
-        "parameters": [
-          {
-            "name": "type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "PRODUCT",
-                "PRICE"
-              ]
-            }
-          },
-          {
-            "name": "apiKey",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 0
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageView"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "create_6",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Draft"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/validate": {
-      "post": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "validate",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Revision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/retire": {
-      "post": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "retire",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Revision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/publish": {
-      "post": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "publish",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Revision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/partners": {
-      "post": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "grant",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Grant"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Credential"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/partners/{partnerId}/revoke": {
-      "post": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "revoke_1",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "partnerId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Revision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/View"
                 }
               }
             }
@@ -2965,36 +2349,6 @@
         }
       }
     },
-    "/api/v1/auth/customer-receipts/view": {
-      "post": {
-        "tags": [
-          "customer-receipt-controller"
-        ],
-        "operationId": "view",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TokenRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/GuestInvoice"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/users/{userId}": {
       "get": {
         "tags": [
@@ -3112,7 +2466,7 @@
         "tags": [
           "transaction-controller"
         ],
-        "operationId": "list_3",
+        "operationId": "list_2",
         "parameters": [
           {
             "name": "page",
@@ -3154,7 +2508,7 @@
         "tags": [
           "transaction-controller"
         ],
-        "operationId": "detail_2",
+        "operationId": "detail_1",
         "parameters": [
           {
             "name": "id",
@@ -3760,7 +3114,7 @@
         "tags": [
           "notification-controller"
         ],
-        "operationId": "detail_3",
+        "operationId": "detail_2",
         "parameters": [
           {
             "name": "id",
@@ -3802,27 +3156,6 @@
                     "type": "integer",
                     "format": "int64"
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/notifications/options": {
-      "get": {
-        "tags": [
-          "notification-controller"
-        ],
-        "operationId": "options_1",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
                 }
               }
             }
@@ -3874,46 +3207,6 @@
         }
       }
     },
-    "/api/v1/enterprises": {
-      "get": {
-        "tags": [
-          "enterprise-controller"
-        ],
-        "operationId": "listEnterprises",
-        "parameters": [
-          {
-            "name": "enterpriseCategoryCode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ECO",
-                "ENTERPRISE",
-                "REGIONAL_ENTERPRISE",
-                "ECOSYSTEM_PARTNER",
-                "BRAND"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/EnterpriseResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/data-access-rules/users": {
       "get": {
         "tags": [
@@ -3953,56 +3246,6 @@
           "data-access-rule-controller"
         ],
         "operationId": "tenants",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Option"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/data-access-rules/entities": {
-      "get": {
-        "tags": [
-          "data-access-rule-options-controller"
-        ],
-        "operationId": "entities",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "type",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ALL_DASHBOARDS",
-                "BUSINESS_DASHBOARD",
-                "INVOICE_DASHBOARD",
-                "CUSTOMER_DASHBOARD",
-                "Dashboard_bills",
-                "Dashboard_Customer",
-                "Product"
-              ]
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4072,236 +3315,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseDataAccessRuleDirectoryResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dashboard/summary": {
-      "get": {
-        "tags": [
-          "dashboard-controller"
-        ],
-        "operationId": "summary",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "propositionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "currency",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "period",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "QUARTERLY",
-              "enum": [
-                "MONTHLY",
-                "QUARTERLY",
-                "YEARLY"
-              ]
-            }
-          },
-          {
-            "name": "month",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "quarter",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "propositionTotal",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "planId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "tenantIds",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Summary"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dashboard/widget-data": {
-      "get": {
-        "tags": [
-          "dashboard-controller"
-        ],
-        "operationId": "summary_1",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "propositionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "currency",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "year",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "period",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "QUARTERLY",
-              "enum": [
-                "MONTHLY",
-                "QUARTERLY",
-                "YEARLY"
-              ]
-            }
-          },
-          {
-            "name": "month",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "quarter",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "propositionTotal",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          },
-          {
-            "name": "planId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "tenantIds",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Summary"
                 }
               }
             }
@@ -4420,6 +3433,121 @@
                   "items": {
                     "$ref": "#/components/schemas/Summary"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "tags": [
+          "dashboard-controller"
+        ],
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "propositionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "QUARTERLY",
+              "enum": [
+                "MONTHLY",
+                "QUARTERLY",
+                "YEARLY"
+              ]
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "quarter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "propositionTotal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "planId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
                 }
               }
             }
@@ -4684,48 +3812,6 @@
         }
       }
     },
-    "/api/v1/dashboard/access": {
-      "get": {
-        "tags": [
-          "dashboard-controller"
-        ],
-        "operationId": "dashboardAccess",
-        "parameters": [
-          {
-            "name": "type",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ALL_DASHBOARDS",
-                "BUSINESS_DASHBOARD",
-                "INVOICE_DASHBOARD",
-                "CUSTOMER_DASHBOARD",
-                "Dashboard_bills",
-                "Dashboard_Customer",
-                "Product"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/customers/me/invoices": {
       "get": {
         "tags": [
@@ -4892,7 +3978,7 @@
         "tags": [
           "complaint-controller"
         ],
-        "operationId": "list_4",
+        "operationId": "list_3",
         "parameters": [
           {
             "name": "type",
@@ -4961,7 +4047,7 @@
         "tags": [
           "complaint-controller"
         ],
-        "operationId": "detail_4",
+        "operationId": "detail_3",
         "parameters": [
           {
             "name": "id",
@@ -5076,240 +4162,6 @@
         }
       }
     },
-    "/api/v1/catalog-publications/{id}/versions": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "versions_1",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 0
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/partner-options": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "partnerOptions",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PartnerScope"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/{id}/audit": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "audit",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Audit"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/plans": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "plans",
-        "parameters": [
-          {
-            "name": "type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "PRODUCT",
-              "enum": [
-                "PRODUCT",
-                "PRICE"
-              ]
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 0
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagePlanOption"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/options": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "options_2",
-        "parameters": [
-          {
-            "name": "type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "PRODUCT",
-              "enum": [
-                "PRODUCT",
-                "PRICE"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Options"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-publications/capabilities": {
-      "get": {
-        "tags": [
-          "catalog-controller"
-        ],
-        "operationId": "capabilities_2",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Capabilities"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/auth/customers/default-tenant": {
       "get": {
         "tags": [
@@ -5368,7 +4220,7 @@
         "tags": [
           "audit-log-controller"
         ],
-        "operationId": "list_5",
+        "operationId": "list_4",
         "parameters": [
           {
             "name": "actorId",
@@ -5469,7 +4321,7 @@
         "tags": [
           "audit-log-controller"
         ],
-        "operationId": "detail_5",
+        "operationId": "detail_4",
         "parameters": [
           {
             "name": "id",
@@ -5521,121 +4373,6 @@
                   "items": {
                     "type": "string"
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/test/core": {
-      "get": {
-        "tags": [
-          "test-controller"
-        ],
-        "operationId": "testCore",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/external/v1/catalog/{id}/versions/{version}": {
-      "get": {
-        "tags": [
-          "catalog-external-controller"
-        ],
-        "operationId": "read",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "version",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "planId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 0
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "default": 20
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Catalog"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/external/v1/catalog/session": {
-      "get": {
-        "tags": [
-          "catalog-external-controller"
-        ],
-        "operationId": "session",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Session"
                 }
               }
             }
@@ -6124,19 +4861,23 @@
             "minimum": 1970
           },
           "totalSalesVolume": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "profit": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "ingredientCost": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "platformCost": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "quarter": {
@@ -6146,7 +4887,8 @@
             "minimum": 1
           },
           "revenue": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "tenantId": {
@@ -6158,6 +4900,10 @@
         },
         "required": [
           "year"
+        ],
+        "x-optional": [
+          "tenantId",
+          "currency"
         ]
       },
       "PartnerMetricsRequest": {
@@ -6168,7 +4914,8 @@
             "minLength": 1
           },
           "expectRevenue": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "expectMetrics": {
@@ -6222,7 +4969,8 @@
             "format": "date-time"
           },
           "expectRevenue": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           },
           "expectMetrics": {
@@ -6238,17 +4986,20 @@
             }
           },
           "enterpriseProfitShare": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "maximum": 100,
             "minimum": 0
           },
           "platformProfitShare": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "maximum": 100,
             "minimum": 0
           },
           "distributionProfitShare": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "maximum": 100,
             "minimum": 0
           },
@@ -6272,7 +5023,8 @@
             "minimum": 1900
           },
           "currentRevenue": {
-            "type": "number",
+            "type": "string",
+            "format": "decimal",
             "minimum": 0
           }
         },
@@ -6474,7 +5226,7 @@
           },
           "quantity": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0.0
           },
           "unit": {
             "type": "string",
@@ -6783,11 +5535,11 @@
         "properties": {
           "sellingPrice": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0.0
           },
           "costPrice": {
             "type": "number",
-            "minimum": 0
+            "minimum": 0.0
           },
           "currency": {
             "type": "string"
@@ -7259,155 +6011,6 @@
           }
         }
       },
-      "Recipients": {
-        "type": "object",
-        "properties": {
-          "userIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "invoiceCustomer": {
-            "type": "boolean"
-          },
-          "emails": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "complaintCustomer": {
-            "type": "boolean"
-          }
-        }
-      },
-      "RuleRequest": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "eventType": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "recipients": {
-            "$ref": "#/components/schemas/Recipients"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "Change": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "actor": {
-            "type": "string"
-          },
-          "action": {
-            "type": "string"
-          }
-        }
-      },
-      "NotificationRuleView": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "content": {
-            "type": "string"
-          },
-          "channel": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "audit": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Change"
-            }
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "eventType": {
-            "type": "string"
-          },
-          "recipients": {
-            "$ref": "#/components/schemas/Recipients"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "subject": {
-            "type": "string"
-          }
-        }
-      },
-      "EnabledRequest": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
       "UpdateDataAccessRuleRequest": {
         "type": "object",
         "properties": {
@@ -7596,374 +6199,6 @@
           "revision": {
             "type": "integer",
             "format": "int64"
-          }
-        }
-      },
-      "CustomField": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        }
-      },
-      "Draft": {
-        "type": "object",
-        "properties": {
-          "apiKey": {
-            "type": "string",
-            "minLength": 1
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 150,
-            "minLength": 0
-          },
-          "catalogType": {
-            "type": "string",
-            "enum": [
-              "PRODUCT",
-              "PRICE"
-            ]
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 10000,
-            "minimum": 1
-          },
-          "selections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Selection"
-            },
-            "maxItems": 100,
-            "minItems": 0
-          },
-          "partnerIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "minItems": 0
-          },
-          "policy": {
-            "$ref": "#/components/schemas/Policy"
-          },
-          "customField": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomField"
-            }
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          }
-        },
-        "required": [
-          "apiKey",
-          "catalogType",
-          "name",
-          "partnerIds",
-          "policy",
-          "selections"
-        ]
-      },
-      "Policy": {
-        "type": "object",
-        "properties": {
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "maxPageSize": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 100,
-            "minimum": 1
-          }
-        },
-        "required": [
-          "expiresAt",
-          "startsAt"
-        ]
-      },
-      "Selection": {
-        "type": "object",
-        "properties": {
-          "propositionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "planId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "planId",
-          "propositionId"
-        ]
-      },
-      "Audit": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "actor": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "apiKey": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "action": {
-            "type": "string"
-          },
-          "result": {
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          }
-        }
-      },
-      "CatalogOrchestrator": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "customField": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomField"
-            }
-          },
-          "planId": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "GrantView": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "partnerId": {
-            "type": "string"
-          },
-          "planIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "issuedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "issuedBy": {
-            "type": "string"
-          },
-          "revokedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "effective": {
-            "type": "boolean"
-          }
-        }
-      },
-      "Pin": {
-        "type": "object",
-        "properties": {
-          "propositionId": {
-            "type": "string"
-          },
-          "planId": {
-            "type": "string"
-          },
-          "planVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "productId": {
-            "type": "string"
-          },
-          "productProcessId": {
-            "type": "string"
-          },
-          "productVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "processRevision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "definitionAttributeId": {
-            "type": "string"
-          },
-          "publicFingerprint": {
-            "type": "string"
-          }
-        }
-      },
-      "View": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "apiKey": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "catalogType": {
-            "type": "string",
-            "enum": [
-              "PRODUCT",
-              "PRICE"
-            ]
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "contractVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "VALIDATED",
-              "PUBLISHED",
-              "RETIRED"
-            ]
-          },
-          "catalogOrchestrator": {
-            "$ref": "#/components/schemas/CatalogOrchestrator"
-          },
-          "selections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Selection"
-            }
-          },
-          "pins": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Pin"
-            }
-          },
-          "partnerIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "policy": {
-            "$ref": "#/components/schemas/Policy"
-          },
-          "endpoint": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "validatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "publishedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "retiredAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "grants": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GrantView"
-            }
-          },
-          "audit": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Audit"
-            }
-          },
-          "accessCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "lastAccessAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastAccessPartnerId": {
-            "type": "string"
-          },
-          "deniedCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "lastDeniedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastDeniedCode": {
-            "type": "string"
-          },
-          "lastDeniedPartnerId": {
-            "type": "string"
           }
         }
       },
@@ -8156,35 +6391,6 @@
           }
         }
       },
-      "IssueRequest": {
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string"
-          }
-        }
-      },
-      "Issued": {
-        "type": "object",
-        "properties": {
-          "receiptId": {
-            "type": "string"
-          },
-          "invoiceId": {
-            "type": "string"
-          },
-          "receiptUrl": {
-            "type": "string"
-          },
-          "qrPngBase64": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "TenantOnboardRequest": {
         "type": "object",
         "properties": {
@@ -8297,7 +6503,7 @@
           }
         }
       },
-      "Item": {
+      "BatchTransactionItem": {
         "type": "object",
         "properties": {
           "planId": {
@@ -8334,7 +6540,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Item"
+              "$ref": "#/components/schemas/BatchTransactionItem"
             },
             "maxItems": 100,
             "minItems": 0
@@ -8388,7 +6594,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Item"
+              "$ref": "#/components/schemas/BatchTransactionItem"
             }
           },
           "result": {
@@ -8710,59 +6916,33 @@
           "channel": {
             "type": "string"
           },
+          "subject": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
-          "ruleRevision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "complaintId": {
-            "type": "string"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastError": {
-            "type": "string"
-          },
-          "manualRetryBy": {
-            "type": "string"
-          },
-          "leaseUntil": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "manualRetryAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "sentAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "nextAttemptAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deliveryUncertain": {
-            "type": "boolean"
-          },
           "tenantId": {
+            "type": "string"
+          },
+          "submissionId": {
+            "type": "string"
+          },
+          "recipientUserId": {
+            "type": "string"
+          },
+          "sendTo": {
             "type": "string"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
-          "recipientUserId": {
-            "type": "string"
+          "retryCount": {
+            "type": "integer",
+            "format": "int32"
           },
-          "submissionId": {
-            "type": "string"
-          },
-          "sendTo": {
+          "sendFrom": {
             "type": "string"
           },
           "totalAttempts": {
@@ -8772,15 +6952,41 @@
           "ruleId": {
             "type": "string"
           },
-          "subject": {
-            "type": "string"
+          "deliveryUncertain": {
+            "type": "boolean"
           },
-          "sendFrom": {
-            "type": "string"
-          },
-          "retryCount": {
+          "ruleRevision": {
             "type": "integer",
-            "format": "int32"
+            "format": "int64"
+          },
+          "manualRetryBy": {
+            "type": "string"
+          },
+          "leaseUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complaintId": {
+            "type": "string"
+          },
+          "manualRetryAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": "string"
           }
         }
       },
@@ -8922,6 +7128,34 @@
           }
         }
       },
+      "IssueRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "Issued": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "loginUrl": {
+            "type": "string"
+          },
+          "qrPngBase64": {
+            "type": "string"
+          }
+        }
+      },
       "CreateDataAccessRuleRequest": {
         "type": "object",
         "properties": {
@@ -9049,65 +7283,6 @@
           }
         }
       },
-      "TokenRequest": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
-          }
-        }
-      },
-      "Claimed": {
-        "type": "object",
-        "properties": {
-          "invoice": {
-            "$ref": "#/components/schemas/OwnedInvoice"
-          },
-          "emailStatus": {
-            "type": "string"
-          }
-        }
-      },
-      "OwnedInvoice": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "transactionTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "receivedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "totalAmount": {
-            "type": "number"
-          },
-          "invoiceDocumentId": {
-            "type": "string"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            }
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "tenantName": {
-            "type": "string"
-          }
-        }
-      },
       "Create": {
         "type": "object",
         "properties": {
@@ -9196,6 +7371,12 @@
           "id": {
             "type": "string"
           },
+          "subject": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -9206,33 +7387,16 @@
               "CLOSED"
             ]
           },
-          "resolvedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "closedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "customerTenantId": {
-            "type": "string"
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplaintEvent"
+            }
           },
           "tenantId": {
             "type": "string"
           },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "customerId": {
+          "customerTenantId": {
             "type": "string"
           },
           "complaintType": {
@@ -9242,23 +7406,34 @@
               "ECOSYSTEM"
             ]
           },
+          "customerId": {
+            "type": "string"
+          },
           "assignedTo": {
             "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "invoiceId": {
             "type": "string"
           },
-          "description": {
-            "type": "string"
+          "revision": {
+            "type": "integer",
+            "format": "int64"
           },
-          "subject": {
-            "type": "string"
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           },
-          "events": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComplaintEvent"
-            }
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -9322,65 +7497,6 @@
           "revision"
         ]
       },
-      "Revision": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          }
-        }
-      },
-      "Grant": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "partnerId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "planIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "expiresAt",
-          "partnerId"
-        ]
-      },
-      "Credential": {
-        "type": "object",
-        "properties": {
-          "publicationId": {
-            "type": "string"
-          },
-          "partnerId": {
-            "type": "string"
-          },
-          "credential": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endpoint": {
-            "type": "string"
-          }
-        }
-      },
       "SwitchTenantRequest": {
         "type": "object",
         "properties": {
@@ -9432,7 +7548,8 @@
         "type": "object",
         "properties": {
           "accessToken": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "tenantId": {
             "type": "string"
@@ -9440,51 +7557,10 @@
           "register": {
             "type": "boolean"
           }
-        }
-      },
-      "GuestInvoice": {
-        "type": "object",
-        "properties": {
-          "invoiceId": {
-            "type": "string"
-          },
-          "transactionTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "totalAmount": {
-            "type": "number"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            }
-          },
-          "login": {
-            "$ref": "#/components/schemas/LoginConfig"
-          }
-        }
-      },
-      "LoginConfig": {
-        "type": "object",
-        "properties": {
-          "tenantId": {
-            "type": "string"
-          },
-          "realm": {
-            "type": "string"
-          },
-          "clientId": {
-            "type": "string"
-          },
-          "registrationEnabled": {
-            "type": "boolean"
-          }
-        }
+        },
+        "required": [
+          "accessToken"
+        ]
       },
       "RoleSummaryResponse": {
         "type": "object",
@@ -10014,12 +8090,12 @@
             "type": "integer",
             "format": "int32"
           },
-          "paged": {
-            "type": "boolean"
-          },
           "pageNumber": {
             "type": "integer",
             "format": "int32"
+          },
+          "paged": {
+            "type": "boolean"
           }
         }
       },
@@ -10043,10 +8119,10 @@
           "empty": {
             "type": "boolean"
           },
-          "unsorted": {
+          "sorted": {
             "type": "boolean"
           },
-          "sorted": {
+          "unsorted": {
             "type": "boolean"
           }
         }
@@ -10580,17 +8656,6 @@
           }
         }
       },
-      "EnterpriseResponse": {
-        "type": "object",
-        "properties": {
-          "enterpriseId": {
-            "type": "string"
-          },
-          "enterpriseCompanyName": {
-            "type": "string"
-          }
-        }
-      },
       "Option": {
         "type": "object",
         "properties": {
@@ -10676,19 +8741,24 @@
         "type": "object",
         "properties": {
           "actual": {
-            "type": "number"
+            "type": "string",
+            "format": "decimal"
           },
           "expected": {
-            "type": "number"
+            "type": "string",
+            "format": "decimal"
           },
           "variance": {
-            "type": "number"
+            "type": "string",
+            "format": "decimal"
           },
           "achievementPercent": {
-            "type": "number"
+            "type": "string",
+            "format": "decimal"
           },
           "variancePercent": {
-            "type": "number"
+            "type": "string",
+            "format": "decimal"
           },
           "actualStatus": {
             "type": "string"
@@ -10709,6 +8779,49 @@
           "totalInvoices": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Selection": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "propositionId": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quarter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "propositionTotal": {
+            "type": "boolean"
+          },
+          "tenantIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -10993,6 +9106,70 @@
           }
         }
       },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "productCode": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "unitPrice": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "amount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "OwnedInvoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "transactionTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "invoiceDocumentId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "tenantName": {
+            "type": "string"
+          }
+        }
+      },
       "PageOwnedInvoice": {
         "type": "object",
         "properties": {
@@ -11116,139 +9293,20 @@
           }
         }
       },
-      "PageView": {
+      "LoginConfig": {
         "type": "object",
         "properties": {
-          "content": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/View"
-            }
+          "tenantId": {
+            "type": "string"
           },
-          "page": {
-            "type": "integer",
-            "format": "int32"
+          "realm": {
+            "type": "string"
           },
-          "size": {
-            "type": "integer",
-            "format": "int32"
+          "clientId": {
+            "type": "string"
           },
-          "hasNext": {
+          "registrationEnabled": {
             "type": "boolean"
-          }
-        }
-      },
-      "PartnerScope": {
-        "type": "object",
-        "properties": {
-          "partnerId": {
-            "type": "string"
-          },
-          "partnerName": {
-            "type": "string"
-          },
-          "entries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            }
-          }
-        }
-      },
-      "PagePlanOption": {
-        "type": "object",
-        "properties": {
-          "content": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PlanOption"
-            }
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "hasNext": {
-            "type": "boolean"
-          }
-        }
-      },
-      "PlanOption": {
-        "type": "object",
-        "properties": {
-          "propositionId": {
-            "type": "string"
-          },
-          "propositionName": {
-            "type": "string"
-          },
-          "planId": {
-            "type": "string"
-          },
-          "planName": {
-            "type": "string"
-          },
-          "planVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "productId": {
-            "type": "string"
-          },
-          "productVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "eligiblePartnerIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "Options": {
-        "type": "object",
-        "properties": {
-          "catalogTypes": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "PRODUCT",
-                "PRICE"
-              ]
-            }
-          },
-          "unsupportedCatalogs": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "partners": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartnerOption"
-            }
-          }
-        }
-      },
-      "PartnerOption": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
           }
         }
       },
@@ -11259,6 +9317,9 @@
             "type": "string"
           },
           "actorId": {
+            "type": "string"
+          },
+          "actorName": {
             "type": "string"
           },
           "action": {
@@ -11299,68 +9360,6 @@
           },
           "hasNext": {
             "type": "boolean"
-          }
-        }
-      },
-      "Catalog": {
-        "type": "object",
-        "properties": {
-          "apiKey": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "contractVersion": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "catalogType": {
-            "type": "string",
-            "enum": [
-              "PRODUCT",
-              "PRICE"
-            ]
-          },
-          "content": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            }
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "hasNext": {
-            "type": "boolean"
-          }
-        }
-      },
-      "Session": {
-        "type": "object",
-        "properties": {
-          "publicationId": {
-            "type": "string"
-          },
-          "partnerId": {
-            "type": "string"
-          },
-          "apiKey": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       }

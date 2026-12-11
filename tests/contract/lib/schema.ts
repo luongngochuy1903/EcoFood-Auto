@@ -159,6 +159,8 @@ function setAt(root: unknown, path: (string | number)[], mutate: (parent: Record
 
 /** A value of the wrong JSON type that Jackson cannot coerce into the documented type. */
 function wrongType(s: Schema): unknown {
+  // Decimals travel as strings but must still hold a number.
+  if (s.format === "decimal") return "not-a-number";
   switch (s.type) {
     case "string": return { unexpected: "object" };
     case "integer": case "number": return "not-a-number";
@@ -202,7 +204,7 @@ export function bodyCases(schema: Schema, valid: unknown, prefix: (string | numb
       if (field.format === "email") add("email", "format email", "not-an-email");
       if (field.format === "date-time") add("date-time", "format date-time", "not-a-date");
     }
-    if (field.type === "integer" || field.type === "number") {
+    if (field.type === "integer" || field.type === "number" || field.format === "decimal") {
       if (field.minimum !== undefined) add("below-min", `minimum ${field.minimum}`, field.minimum - 1);
       if (field.maximum !== undefined) add("above-max", `maximum ${field.maximum}`, field.maximum + 1);
     }

@@ -99,28 +99,6 @@ export const user = async (ctx: Ctx): Promise<Prepared> => {
   return { userId: created.userId ?? created.id };
 };
 
-/** A customer receipt token for the run's invoice (issued by the Partner that sold it). */
-export const receipt = async (ctx: Ctx): Promise<Prepared> => {
-  const response = await call(ctx.request, { method: "POST", as: "partner",
-    path: `transactions/${ctx.s.ids.invoiceId}/customer-receipt`, data: { requestId: randomUUID() } });
-  if (response.status() === 503) test.skip(true, "backend not configured: " + (await response.text()));
-  const issued = await expectStatus(response, [200, 201]);
-  return { token: issued.token };
-};
-
-export const notificationRuleBody = (runId: string) => ({
-  name: uniqueName(runId, "rule"), eventType: "COMPLAINT_CREATED", enabled: true,
-  // Every recipients list must be sent: the backend cannot read a partial recipients object.
-  recipients: { userIds: [], roles: [], permissions: ["COMPLAINT_MANAGE"], invoiceCustomer: false, emails: [], complaintCustomer: false },
-  subject: "Contract {complaintId}", content: "Contract test rule",
-});
-
-export const notificationRule = async (ctx: Ctx): Promise<Prepared> => {
-  const created = await expectStatus(await call(ctx.request, { method: "POST", path: "notifications/rules", as: "enterprise",
-    data: notificationRuleBody(ctx.s.runId) }), 201);
-  return { ruleId: created.id, revision: created.revision };
-};
-
 export const firstAuditEvent = async (ctx: Ctx): Promise<Prepared> => {
   const page = await expectStatus(await call(ctx.request, { path: "audit-events", as: "enterprise", query: { size: 1 } }), 200);
   return { auditId: page.content[0].id };
@@ -138,6 +116,18 @@ export const complaint = async (ctx: Ctx): Promise<Prepared> => {
     data: complaintBody(ctx.s) }), 201);
   const view = created.complaint ?? created;
   return { complaintId: view.id, revision: view.revision };
+};
+
+/** A fresh complaint the Partner admin has sent back for more information: only then may the customer reply. */
+export const complaintAwaitingReply = async (ctx: Ctx): Promise<Prepared> => {
+  const { complaintId, revision } = await complaint(ctx);
+  const act = async (action: string, data: object) => {
+    const body = await expectStatus(await call(ctx.request, { method: "POST", as: "partner",
+      path: `complaints/${complaintId}/${action}`, data: { note: "contract", ...data } }), 200);
+    return (body.complaint ?? body).revision;
+  };
+  const accepted = await act("accept", { revision });
+  return { complaintId, revision: await act("transition", { revision: accepted, status: "WAITING_REPORTER" }) };
 };
 
 /** The customer's current profile revision (optimistic locking on PUT /customers/me). */

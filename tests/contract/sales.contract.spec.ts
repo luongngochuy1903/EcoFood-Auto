@@ -76,8 +76,7 @@ contract({
   // The email starts with the run ID, so the teardown deletes the account (Mongo + Keycloak).
   repeatable: true,
   body: s => ({ email: `${s.runId}x${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase() }),
-  // OpenAPI documents the body as IssueRequest {requestId} (name clash with the receipt API); the real body is
-  // ExternalCustomerDtos.IssueRequest: email @NotBlank @Email @Size(max = 320).
+  // The body is ExternalCustomerDtos.IssueRequest: email @NotBlank @Email @Size(max = 320).
   rules: [
     { key: "rule.email-missing", rule: "email required", field: "email", status: 400, request: () => ({ body: {} }) },
     { key: "rule.email-null", rule: "email required", field: "email", status: 400, request: () => ({ body: { email: null } }) },
@@ -101,7 +100,7 @@ const selectionRules = [
   { key: "rule.tenant-out-of-scope", rule: "tenantId inside the caller's scope", status: 403, request: (s: never) => ({ query: { ...selection(s), tenantId: MISSING_ID } }) },
 ];
 
-for (const [id, path] of [["DSH-SUMMARY", "summary"], ["DSH-WIDGET", "widget-data"], ["DSH-TRENDS", "trends"], ["DSH-COMPARISON", "comparison"]])
+for (const [id, path] of [["DSH-SUMMARY", "summary"], ["DSH-TRENDS", "trends"], ["DSH-COMPARISON", "comparison"]])
   contract({
     id, method: "GET", path: "/api/v1/dashboard/" + path, as: "enterprise", status: 200,
     query: selection, rules: selectionRules,
@@ -109,12 +108,6 @@ for (const [id, path] of [["DSH-SUMMARY", "summary"], ["DSH-WIDGET", "widget-dat
 
 contract({
   id: "DSH-FILTERS", method: "GET", path: "/api/v1/dashboard/filters", as: "enterprise", status: 200,
-});
-
-contract({
-  id: "DSH-ACCESS", method: "GET", path: "/api/v1/dashboard/access", as: "enterprise", status: 200,
-  query: () => ({ type: "BUSINESS_DASHBOARD" }),
-  response: { type: "object", properties: { allowed: { type: "boolean" } }, "x-non-null": ["allowed"] },
 });
 
 contract({

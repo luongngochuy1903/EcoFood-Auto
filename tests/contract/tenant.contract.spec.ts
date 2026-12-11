@@ -20,7 +20,7 @@ contract({
 
 contract({
   id: "TEN-LIST", method: "GET", path: "/api/v1/tenants", as: "enterprise", status: 200,
-  query: () => ({ tenantType: "SUB_TENANT" }),
+  query: () => ({ tenantType: "SUB_TENANT" }), forbidden: ["customer"],
 });
 
 contract({
@@ -51,9 +51,4 @@ contract({
   forbidden: ["partner"],
   rules: [{ key: "rule.domain-taken", rule: "domainUrl not used by another tenant", status: 409,
     request: s => ({ body: onboardPayload(`${s.runId}-dup`, "ECOSYSTEM_PARTNER", s.partner.domainUrl, newEmail(), s.enterprise.tenantId) }) }],
-});
-
-contract({
-  id: "ENT-LIST", method: "GET", path: "/api/v1/enterprises", as: "eco", status: 200,
-  query: () => ({ enterpriseCategoryCode: "ENTERPRISE" }),
 });
