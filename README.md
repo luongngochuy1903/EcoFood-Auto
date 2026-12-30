@@ -1,12 +1,12 @@
 # EcoFood Automation Test
 
-Ba smoke test kiểm tra frontend image (flow 01–03) và ba flow nghiệp vụ (flow 04–06). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa đủ helper nó cần, không import file nào khác. Khi sửa một helper dùng chung (login, onboard, `pick`...), sửa ở cả các file có helper đó. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
+Ba flow nghiệp vụ (flow 01–03). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa đủ helper nó cần, không import file nào khác. Khi sửa một helper dùng chung (login, onboard, `pick`...), sửa ở cả các file có helper đó. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
 
 | Flow | Bước |
 |---|---|
-| 04 | Onboard Enterprise (ECO Admin) → Verify Email → Enterprise Admin Login → onboard Ecosystem Partner → Partner Admin Login |
-| 05 | Flow 04 → Create Product → Approve Product → Create Proposition → Create Plan (submit + approve) → Partner tạo Sale Orchestrator |
-| 06 | Flow 05 → Submit Transaction (200) → Data Access Rules → Verify Dashboard (Enterprise và Ecosystem Partner) |
+| 01 | Onboard Enterprise (ECO Admin) → Verify Email → Enterprise Admin Login → onboard Ecosystem Partner → Partner Admin Login |
+| 02 | Flow 01 → Create Product → Approve Product → Create Proposition → Create Plan (submit + approve) → Partner tạo Sale Orchestrator |
+| 03 | Flow 02 → Submit Transaction (200) → Data Access Rules → Verify Dashboard (Enterprise và Ecosystem Partner) |
 
 Chi tiết theo source hiện tại:
 
@@ -27,7 +27,7 @@ Chi tiết theo source hiện tại:
 
   Actual revenue = số tiền hóa đơn, sales volume = 1.
 
-Mọi dropdown của form (Partner type, Country, Distribution partners, Country of Sale, Business Entity, Entity Type, Users) là `CoreSelect` / `CoreMultiSelect` của `@thinh-17/fe-core`, gồm nút trigger và listbox. Không dùng `selectOption` cho các dropdown này. Hãy dùng helper `pick` / `multiPick`.
+Mọi dropdown của form (Partner type, Country, Distribution partners, Business Entity, Entity Type, Users) là `CoreSelect` / `CoreMultiSelect` của `@thinh-17/fe-core`, gồm nút trigger và listbox. Không dùng `selectOption` cho các dropdown này. Hãy dùng helper `pick` / `multiPick`. Riêng Sub-Tenants của Plan là các checkbox.
 
 ## Chạy
 
@@ -47,7 +47,7 @@ Mọi dropdown của form (Partner type, Country, Distribution partners, Country
 ```powershell
 $env:E2E_BUSINESS = "1"
 try {
-    node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-06-sale-dashboard.spec.ts --workers=1
+    node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-03-sale-dashboard.spec.ts --workers=1
 } finally {
     Remove-Item Env:E2E_BUSINESS
 }
@@ -77,7 +77,7 @@ Dọn dữ liệu (`contract-teardown`, cần `E2E_ENV_MODE=existing`, `E2E_MONG
 - các dòng `audit_events` có `X-Request-Id` của run;
 - realm Keycloak của run.
 
-Logic giống flow 04–06: chỉ xóa tenant/realm đặt tên theo run ID.
+Logic giống flow 01–03: chỉ xóa tenant/realm đặt tên theo run ID.
 
 Lưu ý:
 
@@ -89,4 +89,4 @@ node --env-file=.env ./node_modules/@playwright/test/cli.js test --project=contr
 npm run test:contract:cases
 ```
 
-Đổi tên file spec để chạy flow 04 hoặc 05. Thêm `--headed` để xem trình duyệt. Trace và ảnh lỗi có thể chứa dữ liệu của phiên test, nên chỉ cấp quyền xem artifact cho nhóm test.
+Đổi tên file spec để chạy flow 01 hoặc 02. Thêm `--headed` để xem trình duyệt. Trace và ảnh lỗi có thể chứa dữ liệu của phiên test, nên chỉ cấp quyền xem artifact cho nhóm test.

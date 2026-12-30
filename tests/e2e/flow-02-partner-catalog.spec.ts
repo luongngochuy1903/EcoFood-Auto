@@ -4,8 +4,7 @@ import { MongoClient, ObjectId, type Document } from "mongodb";
 import { expect, test as base, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 
 /**
- * Flow 05 → Submit Transaction (200) → Data Access Rules → Verify Dashboard
- * (Enterprise: Proposition-level target; Ecosystem Partner: partner target).
+ * Onboarding → Create Product → Approve Product → Create Proposition → Create Plan → Sale Orchestrator.
  * Self-contained: every helper this flow needs lives in this file.
  */
 
@@ -87,13 +86,10 @@ const test = base.extend<{ journey: Journey }>({
 test.describe.configure({ retries: 0 });
 test.skip(process.env.E2E_BUSINESS !== "1", "Business test environment required (E2E_BUSINESS=1)");
 
-test("Flow 06 · Sale transaction, data access rules and Business Dashboard", async ({ journey }) => {
+test("Flow 02 · Product, Proposition, Plan and Sale Orchestrator", async ({ journey }) => {
   const enterprise = await onboardEnterprise(journey);
   const partner = await onboardPartner(journey, enterprise);
   await createCatalog(journey, enterprise, partner);
-  await submitTransaction(journey, partner);
-  await createDataAccessRules(journey, enterprise, partner);
-  await verifyDashboards(journey, enterprise, partner);
 });
 
 /** ECO Admin onboards an Enterprise; its admin verifies the email, sets a password and logs in. */
@@ -198,7 +194,8 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
     await page.getByLabel(/^Source product version/).click(); // The picker button is named by its enclosing <label>.
     await page.getByRole("option", { name: new RegExp(`^v${records.productVersion} ·`) }).click();
     await page.getByLabel(/^Plan name/).fill(journey.runId);
-    await pick(page, /^Country of Sale/, "Vietnam (VN)");
+    // Plans tick Sub-Tenants (checkbox "<name> (<country>)") instead of a Country of Sale.
+    await page.locator("fieldset.prop-tenant-picker").getByRole("checkbox", { name: new RegExp("^" + escape(partner.name) + " \\(") }).check();
     await click(page, "Next");
     await click(page, "Skip ingredients");
     await click(page, "Skip recipe");
@@ -238,153 +235,6 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
       `propositions/${records.propositionId}/sale-orchestrators/${orchestrator.id}`);
     expect(saved.plans.map((p: { planId: string }) => p.planId)).toEqual([records.planId]);
   });
-}
-
-/** Partner submits one unit of the Plan through the sales API; the invoice is accepted. */
-async function submitTransaction(journey: Journey, partner: Session) {
-  return test.step("07 · Submit Transaction (200)", async () => {
-    const { records, request } = journey;
-    const response = await request.post(new URL("/api/v1/sales/transactions", env("E2E_API_URL")).href, {
-      headers: { Authorization: `Bearer ${partner.accessToken}` }, maxRedirects: 0,
-      data: { transaction: { invoices: [{ items: [{ planId: records.planId, quantity: 1 }] }] } },
-    });
-    trackRequestId(response.headers());
-    expect(response.status(), "POST /api/v1/sales/transactions").toBe(200);
-    const body = await response.json();
-    expect(body.transaction.invoices).toHaveLength(1);
-    expect(body.transaction.invoices[0], JSON.stringify(body.transaction.invoices[0].error)).toMatchObject({ result: "ACCEPTED" });
-
-    // Sales-API invoices carry plan/proposition/orchestrator on each planLines[] entry, not on the invoice.
-    type PlanLine = { planId: string };
-    const invoices = async () => (await api(request, partner.accessToken, "transactions?size=100")).content
-      .filter((invoice: { planLines?: PlanLine[] }) => (invoice.planLines ?? []).some(line => line.planId === records.planId));
-    await expect.poll(async () => (await invoices()).length, { timeout: 60_000 }).toBe(1);
-    const [invoice] = await invoices();
-    expect(invoice).toMatchObject({ tenantId: partner.tenantId, distributionPartnerId: partner.tenantId,
-      currency: records.currency, status: "ACCEPTED" });
-    expect(invoice.planLines).toHaveLength(1);
-    expect(invoice.planLines[0]).toMatchObject({ planId: records.planId, orchestratorId: records.saleOrchestratorId,
-      quantity: 1, snapshot: { propositionId: records.propositionId, productId: records.productId } });
-    expect(Number(invoice.totalAmount)).toBe(Number(invoice.planLines[0].amount));
-    records.transactionId = invoice.id;
-    records.invoiceAmount = String(invoice.totalAmount);
-    journey.verify("verify-invoice");
-  });
-}
-
-/**
- * Enterprise Admin grants Business Dashboard access through Data Access Rules: one rule on its own
- * tenant (itself) and one on the partner tenant (itself + the partner admin).
- */
-async function createDataAccessRules(journey: Journey, enterprise: Session, partner: Session) {
-  return test.step("08 · Data Access Rules for the Business Dashboard", async () => {
-    const page = journey.enterprisePage;
-    const rules: [Tenant, string, string[]][] = [
-      [enterprise, "enterprise", [enterprise.email]],
-      [partner, "ecosystem partner", [enterprise.email, partner.email]],
-    ];
-    for (const [tenant, type, emails] of rules) {
-      await page.goto(new URL("/users/data-access-rules/new", enterprise.url).href);
-      await expect(page.getByRole("heading", { name: "New Data Access Rule" })).toBeVisible();
-      await pick(page, /^Business Entity/, `${tenant.name} - ${type}`);
-      await page.getByLabel(/^Rule Name/).fill(`${journey.runId} ${type}`);
-      await page.getByLabel(/^Description/).fill("E2E Business Dashboard access");
-      await multiPick(page, /^Entity Type/, "Business Dashboard");
-      await click(page, "Next");
-      for (const email of emails) await multiPick(page, /^Users/, new RegExp(escape(`(${email})`)));
-      const rule = await clickAndWait(page, "Save", "POST", /\/api\/v1\/data-access-rules$/, 201);
-      expect(rule).toMatchObject({ businessEntityId: tenant.tenantId, accessLevel: "FULL_ACCESS",
-        accessEntityTypes: ["BUSINESS_DASHBOARD"], assignedUserCount: emails.length });
-      journey.records[`dataAccessRule-${tenant.tenantId}`] = rule.id;
-    }
-  });
-}
-
-/**
- * Enterprise view uses the Proposition-level target; the Ecosystem Partner view (selected by the
- * Enterprise, or the partner's own session) uses the partner target configured on the Proposition.
- */
-async function verifyDashboards(journey: Journey, enterprise: Session, partner: Session) {
-  const { records, request } = journey;
-  const period = currentQuarter();
-  const revenue = Number(records.invoiceAmount);
-  const query = (tenantIds: string[]) => new URLSearchParams({ tenantIds: tenantIds.join(","),
-    propositionId: records.propositionId, currency: records.currency, year: String(period.year),
-    period: "QUARTERLY", quarter: String(period.quarter) });
-  const summary = async (token: string, tenantIds: string[]) =>
-    (await api(request, token, "dashboard/summary?" + query(tenantIds))).metrics;
-
-  await test.step("09 · Verify Dashboard as Enterprise (Proposition target)", async () => {
-    await expect.poll(async () => Number((await summary(enterprise.accessToken, [enterprise.tenantId])).totalSalesVolume.actual),
-      { timeout: 90_000, intervals: [1000, 3000] }).toBe(1);
-    const own = await summary(enterprise.accessToken, [enterprise.tenantId]);
-    expect(Number(own.revenue.actual)).toBe(revenue);
-    expect(Number(own.revenue.expected)).toBe(TARGETS.propositionRevenue);
-    expect(own.revenue.expectedStatus).toBe("CONFIGURED");
-    expect(Number(own.revenue.variance)).toBe(revenue - TARGETS.propositionRevenue);
-
-    const page = journey.enterprisePage;
-    await openDashboard(page, enterprise.url);
-    await filterDashboard(page, records, period);
-    await expectKpi(page, "revenue", revenue, TARGETS.propositionRevenue, records.currency);
-    await expectKpi(page, "totalSalesVolume", 1, null, "PLAN");
-
-    // Same Enterprise session, partner tenant selected: the partner's own target applies.
-    const partnerOnly = await summary(enterprise.accessToken, [partner.tenantId]);
-    expect(Number(partnerOnly.revenue.expected)).toBe(TARGETS.partnerRevenue);
-    await selectDashboardTenants(page, [`${partner.name} - ecosystem partner`], [`${enterprise.name} - enterprise`]);
-    await filterDashboard(page, records, period); // Changing tenants clears the Proposition filter.
-    await expectKpi(page, "revenue", revenue, TARGETS.partnerRevenue, records.currency);
-  });
-
-  await test.step("10 · Verify Dashboard as Ecosystem Partner (partner target)", async () => {
-    const own = await summary(partner.accessToken, [partner.tenantId]);
-    expect(Number(own.totalSalesVolume.actual)).toBe(1);
-    expect(Number(own.revenue.actual)).toBe(revenue);
-    expect(Number(own.revenue.expected)).toBe(TARGETS.partnerRevenue);
-    expect(Number(own.revenue.achievementPercent)).toBeCloseTo(revenue * 100 / TARGETS.partnerRevenue, 2);
-
-    const page = journey.partnerPage;
-    await openDashboard(page, partner.url);
-    await filterDashboard(page, records, period);
-    await expectKpi(page, "revenue", revenue, TARGETS.partnerRevenue, records.currency);
-    records.dashboardValidationResult = "PASS";
-  });
-}
-
-async function openDashboard(page: Page, url: string) {
-  await page.goto(new URL("/manager", url).href);
-  await expect(page.getByRole("heading", { name: "Business Dashboard", exact: true })).toBeVisible();
-  await expect(page.locator("summary[aria-label='Select tenants']")).toBeVisible();
-}
-
-async function filterDashboard(page: Page, records: Record<string, string>, period: { year: number; quarter: number }) {
-  const filters = page.locator(".business-filters");
-  await filters.getByLabel(/^Proposition/).selectOption(records.propositionId);
-  await filters.getByLabel(/^Currency/).selectOption(records.currency);
-  await filters.getByLabel(/^Year/).selectOption(String(period.year));
-  await filters.getByLabel(/^Period type/).selectOption("QUARTERLY");
-  await filters.getByLabel(/^Quarter/).selectOption(String(period.quarter));
-}
-
-async function selectDashboardTenants(page: Page, check: string[], uncheck: string[]) {
-  const summary = page.locator("summary[aria-label='Select tenants']");
-  await summary.click();
-  for (const name of check) await page.getByRole("checkbox", { name, exact: true }).check();
-  for (const name of uncheck) await page.getByRole("checkbox", { name, exact: true }).uncheck();
-  await summary.click();
-}
-
-async function expectKpi(page: Page, kpi: string, actual: number, expected: number | null, unit: string) {
-  const card = page.getByTestId("kpi-" + kpi);
-  await expect(card.locator("strong")).toHaveText(dashboardValue(actual, unit), { timeout: 120_000 });
-  await expect(card).toContainText("Expected: " + (expected == null ? "Expected values are not configured" : dashboardValue(expected, unit)));
-}
-
-/** Mirrors formatDashboardValue in EcoFood-FE businessDashboard.js. */
-function dashboardValue(value: number, unit: string) {
-  const options: Intl.NumberFormatOptions = unit === "PLAN" ? { maximumFractionDigits: 4 } : { style: "currency", currency: unit };
-  return new Intl.NumberFormat("vi-VN", options).format(value);
 }
 
 function loginEcoAdmin(page: Page) {
@@ -494,7 +344,12 @@ async function actionLink(request: APIRequestContext, email: string, realm: stri
       expect(detail.status()).toBe(200);
       const body = await detail.json();
       for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
+        let link = new URL(raw.replace(/&amp;/g, "&"));
+        if (link.pathname.startsWith("/tr/cl/")) { // Brevo click tracking: read the real link without opening it.
+          const target = (await request.get(link.href, { maxRedirects: 0 })).headers().location;
+          if (!target) continue;
+          link = new URL(target, link);
+        }
         if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
           result = { id, url: link.href };
           return true;
@@ -743,7 +598,7 @@ function runLifecycle(action: string, runId: string, records: Record<string, str
     compose("exec", "-T", mongo, "mongosh", "--quiet", database, "--eval",
       `if (!db.enterprise.findOne({_id:ObjectId("${enterpriseId}")})) quit(2)`);
   } else if (action === "verify-invoice") {
-    const filter = JSON.stringify({ tenantId: id(records.partnerId, "partner ID"), "planLines.planId": id(records.planId, "plan ID") });
+    const filter = JSON.stringify({ tenantId: id(records.partnerId, "partner ID"), planId: id(records.planId, "plan ID") });
     const transactionId = JSON.stringify(records.transactionId);
     compose("exec", "-T", mongo, "mongosh", "--quiet", database, "--eval",
       `const docs=db.invoice.find(${filter}).toArray(); if(docs.length!==1 || String(docs[0]._id)!==${transactionId}) quit(2)`);

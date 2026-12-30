@@ -1,0 +1,225 @@
+{
+  "flow-03-sale-dashboard.spec.ts": {
+    "title": "Flow 03 · Sale transaction, data access rules and Business Dashboard",
+    "status": "expected",
+    "outcome": "passed",
+    "duration": 91925,
+    "startTime": "2026-12-30T05:00:38.508Z",
+    "steps": [
+      {
+        "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
+        "duration": 19111
+      },
+      {
+        "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
+        "duration": 14426
+      },
+      {
+        "title": "02 · Create Product and submit it for review",
+        "duration": 2683
+      },
+      {
+        "title": "03 · Approve Product",
+        "duration": 3479
+      },
+      {
+        "title": "04 · Create Proposition with general and partner revenue targets",
+        "duration": 3157
+      },
+      {
+        "title": "05 · Create Plan, submit and approve it",
+        "duration": 12916
+      },
+      {
+        "title": "06 · Partner creates the Sale Orchestrator",
+        "duration": 2895
+      },
+      {
+        "title": "07 · Submit Transaction (200)",
+        "duration": 1648
+      },
+      {
+        "title": "08 · Data Access Rules for the Business Dashboard",
+        "duration": 5933
+      },
+      {
+        "title": "09 · Verify Dashboard as Enterprise (Proposition target)",
+        "duration": 14069
+      },
+      {
+        "title": "10 · Verify Dashboard as Ecosystem Partner (partner target)",
+        "duration": 6006
+      }
+    ],
+    "errors": [],
+    "resources": {
+      "runId": "e2e9497437a",
+      "enterpriseTenantId": "6b348ffeea586a13346c4db7",
+      "enterpriseDomain": "http://e2e9497437a.localhost:5173",
+      "enterpriseAdminEmail": "cd86a2b013484ee6a9cbe54d06dfd8a7@mailto.plus",
+      "enterpriseRealm": "e2e9497437a-6b348ffe",
+      "enterpriseId": "6b349000ea586a13346c4db8",
+      "partnerId": "6b34900eea586a13346c4dbc",
+      "partnerDomain": "http://e2e9497437a.localhost:5173/e2e9497437ap",
+      "partnerAdminEmail": "4725ee2e9c84402bba7fcec04a720d57@mailto.plus",
+      "partnerRealm": "e2e9497437a-6b348ffe",
+      "productId": "6b34901aea586a13346c4dc0",
+      "productVersion": "1",
+      "propositionId": "6b349021ea586a13346c4dd0",
+      "currency": "VND",
+      "planId": "6b349025ea586a13346c4dd2",
+      "planCurrency": "VND",
+      "saleOrchestratorId": "6b349031ea586a13346c4ddd",
+      "transactionId": "6b349033ea586a13346c4ddf",
+      "invoiceAmount": "100",
+      "dataAccessRule-6b348ffeea586a13346c4db7": "6b349036ea586a13346c4de1",
+      "dataAccessRule-6b34900eea586a13346c4dbc": "6b349039ea586a13346c4de5",
+      "dashboardValidationResult": "PASS"
+    },
+    "cleanup": {
+      "mongo": {
+        "tenant": 2,
+        "enterprise": 1,
+        "app_user": 2,
+        "user_role": 2,
+        "group": 2,
+        "group_entity": 2,
+        "product": 1,
+        "product_process": 2,
+        "product_audit": 3,
+        "proposition": 1,
+        "orchestrator": 1,
+        "invoice": 1,
+        "submission": 1,
+        "notification": 1,
+        "audit_events": 13,
+        "user_group_entity": 2,
+        "product_costing_attribute": 1,
+        "product_definition_attribute": 4,
+        "product_overview_attribute": 4
+      },
+      "keycloak": {
+        "keycloak realm e2e9497437a-6b348ffe": 1
+      }
+    }
+  },
+  "flow-01-tenant-admin.spec.ts": {
+    "title": "Flow 01 · Tenant onboarding, email verification and admin login",
+    "status": "expected",
+    "outcome": "passed",
+    "duration": 36242,
+    "startTime": "2026-12-30T04:58:45.961Z",
+    "steps": [
+      {
+        "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
+        "duration": 17258
+      },
+      {
+        "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
+        "duration": 15728
+      }
+    ],
+    "errors": [],
+    "resources": {
+      "runId": "e2eb4ec4cae",
+      "enterpriseTenantId": "6b348f8bea586a13346c4d86",
+      "enterpriseDomain": "http://e2eb4ec4cae.localhost:5173",
+      "enterpriseAdminEmail": "07951889bd4a4cd2a2bd473d33e9e99e@mailto.plus",
+      "enterpriseRealm": "e2eb4ec4cae-6b348f8b",
+      "enterpriseId": "6b348f8dea586a13346c4d87",
+      "partnerId": "6b348f9bea586a13346c4d8b",
+      "partnerDomain": "http://e2eb4ec4cae.localhost:5173/e2eb4ec4caep",
+      "partnerAdminEmail": "f53c9db89a0940ecb7e208be1389f606@mailto.plus",
+      "partnerRealm": "e2eb4ec4cae-6b348f8b"
+    },
+    "cleanup": {
+      "mongo": {
+        "tenant": 2,
+        "enterprise": 1,
+        "app_user": 2,
+        "user_role": 2,
+        "audit_events": 2
+      },
+      "keycloak": {
+        "keycloak realm e2eb4ec4cae-6b348f8b": 1
+      }
+    }
+  },
+  "flow-02-partner-catalog.spec.ts": {
+    "title": "Flow 02 · Product, Proposition, Plan and Sale Orchestrator",
+    "status": "expected",
+    "outcome": "passed",
+    "duration": 65463,
+    "startTime": "2026-12-30T04:59:27.526Z",
+    "steps": [
+      {
+        "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
+        "duration": 19719
+      },
+      {
+        "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
+        "duration": 15270
+      },
+      {
+        "title": "02 · Create Product and submit it for review",
+        "duration": 2664
+      },
+      {
+        "title": "03 · Approve Product",
+        "duration": 3545
+      },
+      {
+        "title": "04 · Create Proposition with general and partner revenue targets",
+        "duration": 3096
+      },
+      {
+        "title": "05 · Create Plan, submit and approve it",
+        "duration": 13187
+      },
+      {
+        "title": "06 · Partner creates the Sale Orchestrator",
+        "duration": 3443
+      }
+    ],
+    "errors": [],
+    "resources": {
+      "runId": "e2e6edfc8a5",
+      "enterpriseTenantId": "6b348fb6ea586a13346c4d8f",
+      "enterpriseDomain": "http://e2e6edfc8a5.localhost:5173",
+      "enterpriseAdminEmail": "329a6cd7925848bdab5dbe86eb466371@mailto.plus",
+      "enterpriseRealm": "e2e6edfc8a5-6b348fb6",
+      "enterpriseId": "6b348fb8ea586a13346c4d90",
+      "partnerId": "6b348fc8ea586a13346c4d94",
+      "partnerDomain": "http://e2e6edfc8a5.localhost:5173/e2e6edfc8a5p",
+      "partnerAdminEmail": "99aae5cfe5de4bfab94e95684d22daab@mailto.plus",
+      "partnerRealm": "e2e6edfc8a5-6b348fb6",
+      "productId": "6b348fd5ea586a13346c4d98",
+      "productVersion": "1",
+      "propositionId": "6b348fdbea586a13346c4da8",
+      "currency": "VND",
+      "planId": "6b348fe0ea586a13346c4daa",
+      "planCurrency": "VND",
+      "saleOrchestratorId": "6b348fecea586a13346c4db5"
+    },
+    "cleanup": {
+      "mongo": {
+        "tenant": 2,
+        "enterprise": 1,
+        "app_user": 2,
+        "user_role": 2,
+        "product": 1,
+        "product_process": 2,
+        "product_audit": 3,
+        "proposition": 1,
+        "orchestrator": 1,
+        "audit_events": 10,
+        "product_costing_attribute": 1,
+        "product_definition_attribute": 4,
+        "product_overview_attribute": 4
+      },
+      "keycloak": {
+        "keycloak realm e2e6edfc8a5-6b348fb6": 1
+      }
+    }
+  }
+}

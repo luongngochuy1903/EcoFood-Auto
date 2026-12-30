@@ -8,7 +8,8 @@
     "test:report": "playwright show-report",
     "test:list": "playwright test --list",
     "test:contract": "playwright test --project=contract",
-    "test:contract:cases": "node tests/contract/cases.mjs"
+    "test:contract:cases": "node tests/contract/cases.mjs",
+    "test:e2e:cases": "node tests/e2e/cases.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",

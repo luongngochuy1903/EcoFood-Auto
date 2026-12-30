@@ -83,7 +83,7 @@ const test = base.extend<{ journey: Journey }>({
 test.describe.configure({ retries: 0 });
 test.skip(process.env.E2E_BUSINESS !== "1", "Business test environment required (E2E_BUSINESS=1)");
 
-test("Flow 04 · Tenant onboarding, email verification and admin login", async ({ journey }) => {
+test("Flow 01 · Tenant onboarding, email verification and admin login", async ({ journey }) => {
   const enterprise = await onboardEnterprise(journey);
   await onboardPartner(journey, enterprise);
 });
@@ -229,7 +229,12 @@ async function actionLink(request: APIRequestContext, email: string, realm: stri
       expect(detail.status()).toBe(200);
       const body = await detail.json();
       for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
+        let link = new URL(raw.replace(/&amp;/g, "&"));
+        if (link.pathname.startsWith("/tr/cl/")) { // Brevo click tracking: read the real link without opening it.
+          const target = (await request.get(link.href, { maxRedirects: 0 })).headers().location;
+          if (!target) continue;
+          link = new URL(target, link);
+        }
         if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
           result = { id, url: link.href };
           return true;
