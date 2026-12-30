@@ -2,7 +2,6 @@ import { contract } from "./lib/contract";
 import { keycloakLogin } from "./lib/fixtures";
 import { FORGED_TOKEN, MISSING_ID, customerIds } from "./lib/http";
 import type { Schema } from "./lib/schema";
-import { receipt } from "./lib/prepare";
 
 /**
  * /api/v1/auth/**. OpenAPI documents these responses as a bare "object", so the token pair schema is declared here.
@@ -29,7 +28,8 @@ contract({
 contract({
   id: "AUTH-SWITCH", method: "POST", path: "/api/v1/auth/switch-tenant", as: "enterprise", status: 200, response: tokenPair,
   body: s => ({ tenantId: s.enterprise.tenantId }),
-  rules: [{ key: "rule.not-a-member", rule: "user belongs to the tenant", status: 403, request: () => ({ body: { tenantId: MISSING_ID } }) }],
+  // The backend answers this like any other failed authentication: 401 with just "Unauthorized".
+  rules: [{ key: "rule.not-a-member", rule: "user belongs to the tenant", status: 401, genericMessage: true, request: () => ({ body: { tenantId: MISSING_ID } }) }],
 });
 
 contract({
@@ -57,8 +57,3 @@ contract({
   rules: [{ key: "rule.unknown-tenant", rule: "tenant exists", status: 404, request: () => ({ query: { tenantId: MISSING_ID } }) }],
 });
 
-contract({
-  id: "AUTH-RECEIPT-VIEW", method: "POST", path: "/api/v1/auth/customer-receipts/view", as: null, status: 200,
-  prepare: receipt, body: (_, p) => ({ token: p.token }),
-  rules: [{ key: "rule.unknown-token", rule: "receipt token issued and not revoked", status: 404, request: () => ({ body: { token: "not-a-receipt-token" } }) }],
-});

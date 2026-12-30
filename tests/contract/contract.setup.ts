@@ -6,7 +6,6 @@ import {
   activateAdmin, apiLogin, createApprovedPlan, createApprovedProduct, createCustomer, createProposition, customerLogin, ecoAdminLogin, onboard,
   saleBody, uniqueName,
 } from "./lib/fixtures";
-import { notificationRuleBody } from "./lib/prepare";
 import { REQUEST_IDS_FILE, STATE_FILE, type State, call, expectStatus, saveState } from "./lib/http";
 
 /**
@@ -62,7 +61,8 @@ setup("contract · provider state", async ({ request }) => {
     s.ids = {
       productId: product.id, productVersion: product.version, propositionId: proposition.id, planId: plan.id,
       orchestratorId: orchestrator.id, invoiceId: invoices.content[0].id, darId: dar.id,
-      roleId: roles[0].id, permissionId: permissions[0].id,
+      // Not an ECO role: USR-ASSIGN grants it as the Enterprise admin, who may not grant platform roles.
+      roleId: roles.find((r: { code: string }) => !r.code.startsWith("ECO_")).id, permissionId: permissions[0].id,
       customerInvoiceId: "", complaintId: "", complaintEventId: "", notificationId: "",
     };
     saveState(s);
@@ -81,8 +81,8 @@ setup("contract · provider state", async ({ request }) => {
  * The customer flow a distribution partner drives: POST /external/customer with the customer's email, then a sale on
  * a Sale Orchestrator with createCustomer whose invoiceHolder.email is that email (the backend links the invoice to the
  * customer), then the customer signs in to the customer portal and files a TENANT complaint on that invoice. A TENANT
- * complaint is queued to the invoice's tenant (the run's partner), never to ECO. A partner notification rule on
- * COMPLAINT_CREATED makes that complaint produce a notification.
+ * complaint is queued to the invoice's tenant (the run's partner), never to ECO.
+ * COMPLAINT_CREATED notifies the partner Admins without any configuration, so that complaint produces a notification.
  */
 async function customer(request: APIRequestContext, s: State, from: { proposition: string; product: string; version: number }) {
   const who = { request, as: s.partner.accessToken, runId: s.runId };
@@ -102,8 +102,6 @@ async function customer(request: APIRequestContext, s: State, from: { propositio
   const invoices = items(await expectStatus(await call(request, { path: "customers/me/invoices", as: s.customer.accessToken, query: { page: 0, size: 20 } }), 200));
   expect(invoices.length, "the sale with invoiceHolder.email is linked to the customer").toBeGreaterThan(0);
   s.ids.customerInvoiceId = invoices[0].id;
-  await expectStatus(await call(request, { method: "POST", path: "notifications/rules", as: s.partner.accessToken,
-    data: notificationRuleBody(s.runId) }), 201);
   const complaint = await expectStatus(await call(request, { method: "POST", path: "customers/me/complaints", as: s.customer.accessToken,
     data: { complaintType: "TENANT", invoiceId: s.ids.customerInvoiceId, subject: "Contract", description: "Contract test", requestId: randomUUID() } }), 201);
   s.ids.complaintId = (complaint.complaint ?? complaint).id;

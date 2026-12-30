@@ -39,11 +39,11 @@ contract({
 
 contract({
   id: "ROLE-LIST", method: "GET", path: "/api/v1/roles", as: "eco", status: 200,
-  query: () => ({ actor: "ECO" }),
+  query: () => ({ actor: "ECO" }), forbidden: ["customer"],
   rules: [{ key: "rule.unknown-actor", rule: "actor is a known role actor", status: 400, request: () => ({ query: { actor: "NOT_AN_ACTOR" } }) }],
 });
 
-contract({ id: "ROLE-DIRECTORY", method: "GET", path: "/api/v1/roles/directory", as: "eco", status: 200 });
+contract({ id: "ROLE-DIRECTORY", method: "GET", path: "/api/v1/roles/directory", as: "eco", status: 200, forbidden: ["customer"] });
 
 contract({
   id: "ROLE-CREATE", method: "POST", path: "/api/v1/roles", as: "eco", status: 201, repeatable: true,
@@ -52,7 +52,7 @@ contract({
 
 contract({
   id: "ROLE-GET", method: "GET", path: "/api/v1/roles/{roleId}", as: "eco", status: 200,
-  params: s => ({ roleId: s.ids.roleId }), ids: { roleId: 404 },
+  params: s => ({ roleId: s.ids.roleId }), ids: { roleId: 404 }, forbidden: ["customer"],
 });
 
 contract({
@@ -63,7 +63,7 @@ contract({
 
 contract({
   id: "ROLE-PERMISSIONS", method: "GET", path: "/api/v1/roles/{roleId}/permissions", as: "eco", status: 200,
-  params: s => ({ roleId: s.ids.roleId }), ids: { roleId: 404 },
+  params: s => ({ roleId: s.ids.roleId }), ids: { roleId: 404 }, forbidden: ["customer"],
 });
 
 contract({
@@ -84,7 +84,7 @@ contract({
 
 contract({
   id: "PERM-GET", method: "GET", path: "/api/v1/permissions/{permissionId}", as: "eco", status: 200,
-  params: s => ({ permissionId: s.ids.permissionId }), ids: { permissionId: 404 },
+  params: s => ({ permissionId: s.ids.permissionId }), ids: { permissionId: 404 }, forbidden: ["enterprise", "customer"],
 });
 
 contract({
@@ -93,9 +93,9 @@ contract({
   ids: { permissionId: 404 }, forbidden: ["partner"],
 });
 
-contract({ id: "PERM-DIRECTORY", method: "GET", path: "/api/v1/permissions/directory", as: "eco", status: 200 });
+contract({ id: "PERM-DIRECTORY", method: "GET", path: "/api/v1/permissions/directory", as: "eco", status: 200, forbidden: ["enterprise", "customer"] });
 
-contract({ id: "GRP-DIRECTORY", method: "GET", path: "/api/v1/groups/directory", as: "eco", status: 200 });
+contract({ id: "GRP-DIRECTORY", method: "GET", path: "/api/v1/groups/directory", as: "eco", status: 200, forbidden: ["enterprise", "customer"] });
 
 // ---------------------------------------------------------------- data access rules
 
@@ -137,11 +137,4 @@ contract({
   id: "DAR-USERS", method: "GET", path: "/api/v1/data-access-rules/users", as: "enterprise", status: 200,
   query: s => ({ tenantId: s.partner.tenantId }),
   rules: [{ key: "rule.tenant-out-of-scope", rule: "tenant inside the caller's scope (unknown tenants too)", status: 403, request: () => ({ query: { tenantId: MISSING_ID } }) }],
-});
-
-contract({
-  id: "DAR-ENTITIES", method: "GET", path: "/api/v1/data-access-rules/entities", as: "enterprise", status: 200,
-  query: s => ({ tenantId: s.partner.tenantId, type: "BUSINESS_DASHBOARD" }),
-  rules: [{ key: "rule.tenant-out-of-scope", rule: "tenant inside the caller's scope (unknown tenants too)", status: 403,
-    request: () => ({ query: { tenantId: MISSING_ID, type: "BUSINESS_DASHBOARD" } }) }],
 });

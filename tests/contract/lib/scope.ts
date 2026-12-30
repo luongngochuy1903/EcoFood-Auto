@@ -5,15 +5,11 @@
  *
  * Called by the FE but absent from the backend (FE falls back to mock data), so not testable here:
  * GET /api/v1/dashboard/activities, GET|PUT /api/v1/dashboard/layout, GET /api/v1/news.
- *
- * Excluded on request: the catalog publication APIs (/api/v1/catalog-publications/**, used by the FE's Catalog page).
- * No other module depends on them, and their setup (draft → validate → publish → grant) is left out as well.
  */
 export const FE_OPERATIONS: readonly string[] = [
   "GET /api/v1/audit-events",
   "GET /api/v1/audit-events/{id}",
   "GET /api/v1/audit-events/actors",
-  "POST /api/v1/auth/customer-receipts/view",
   "POST /api/v1/auth/customers/bootstrap",
   "GET /api/v1/auth/customers/config",
   "GET /api/v1/auth/customers/default-tenant",
@@ -35,8 +31,6 @@ export const FE_OPERATIONS: readonly string[] = [
   "POST /api/v1/customers/me/complaints/{id}/replies",
   "GET /api/v1/customers/me/invoices",
   "GET /api/v1/customers/me/invoices/{id}",
-  "POST /api/v1/customers/me/invoices/claim",
-  "GET /api/v1/dashboard/access",
   "GET /api/v1/dashboard/comparison",
   "GET /api/v1/dashboard/filters",
   "GET /api/v1/dashboard/invoices",
@@ -44,16 +38,13 @@ export const FE_OPERATIONS: readonly string[] = [
   "GET /api/v1/dashboard/invoices/tenants",
   "GET /api/v1/dashboard/summary",
   "GET /api/v1/dashboard/trends",
-  "GET /api/v1/dashboard/widget-data",
   "POST /api/v1/data-access-rules",
   "DELETE /api/v1/data-access-rules/{id}",
   "GET /api/v1/data-access-rules/{id}",
   "PUT /api/v1/data-access-rules/{id}",
   "GET /api/v1/data-access-rules/directory",
-  "GET /api/v1/data-access-rules/entities",
   "GET /api/v1/data-access-rules/tenants",
   "GET /api/v1/data-access-rules/users",
-  "GET /api/v1/enterprises",
   "POST /api/v1/files",
   "GET /api/v1/groups/directory",
   "GET /api/v1/notifications",
@@ -61,12 +52,6 @@ export const FE_OPERATIONS: readonly string[] = [
   "POST /api/v1/notifications/{id}/read",
   "POST /api/v1/notifications/{id}/retry",
   "GET /api/v1/notifications/capabilities",
-  "GET /api/v1/notifications/options",
-  "GET /api/v1/notifications/rules",
-  "POST /api/v1/notifications/rules",
-  "GET /api/v1/notifications/rules/{id}",
-  "PUT /api/v1/notifications/rules/{id}",
-  "PUT /api/v1/notifications/rules/{id}/enabled",
   "GET /api/v1/notifications/unread-count",
   "GET /api/v1/permissions/{permissionId}",
   "PUT /api/v1/permissions/{permissionId}",

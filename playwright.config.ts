@@ -20,7 +20,8 @@ export default defineConfig({
   },
   projects: [
     // UI end-to-end flows (browser + frontend).
-    { name: "chromium", testDir: "./tests/e2e", testMatch: "flow-*.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    
+{ name: "chromium", testDir: "./tests/e2e", testMatch: "flow-*.spec.ts", use: { ...devices["Desktop Chrome"], channel: "msedge" } },
 
     // API contract tests (tests/contract): plain HTTP against E2E_API_URL, no browser and no frontend.
     // contract-setup builds provider state through the API, contract-teardown deletes it.

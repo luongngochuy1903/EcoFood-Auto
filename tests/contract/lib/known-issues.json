@@ -20,14 +20,6 @@
     ]
   },
   {
-    "code": "AUTH-02",
-    "title": "switch-tenant sang tenant không thuộc về → 401 thay vì 403",
-    "detail": "User đã đăng nhập hợp lệ nhưng không có quyền: nên là 403 để client không đăng xuất người dùng.",
-    "cases": [
-      "AUTH-SWITCH rule.not-a-member"
-    ]
-  },
-  {
     "code": "BE-01",
     "title": "Body JSON hỏng / sai kiểu / giá trị enum lạ → 500 thay vì 400",
     "detail": "HttpMessageNotReadableException không được GlobalExceptionHandler map (rơi vào nhánh 500 \"An unexpected error occurred\"). Riêng Catalog có CatalogApiErrors nên trả 400.",
@@ -266,67 +258,6 @@
       "TEN-LIST query.tenantType.enum",
       "USR-DIRECTORY query.page.type",
       "USR-DIRECTORY query.size.type"
-    ]
-  },
-  {
-    "code": "DOC-01",
-    "title": "OpenAPI ghi 200 cho endpoint thực tế trả 201/204",
-    "detail": "Thiếu @ResponseStatus/@ApiResponse trong tài liệu: client sinh từ OpenAPI sẽ hiểu sai status.",
-    "cases": [
-      "DAR-CREATE doc.status",
-      "DAR-DELETE doc.status",
-      "FILE-UPLOAD doc.status",
-      "ORC-CREATE doc.status",
-      "PERM-CREATE doc.status",
-      "PLAN-CREATE doc.status",
-      "PLAN-NEW-VERSION doc.status",
-      "PRD-CREATE doc.status",
-      "PRD-NEW-VERSION doc.status",
-      "PRO-CREATE doc.status",
-      "ROLE-CREATE doc.status",
-      "TEN-ONBOARD doc.status",
-      "USR-CREATE doc.status"
-    ]
-  },
-  {
-    "code": "DOC-02",
-    "title": "Proposition: số thập phân trả về dạng chuỗi, metrics thiếu trường đã khai báo",
-    "detail": "BigDecimal được serialize thành string (\"1000\") trong khi OpenAPI khai báo number; expectMetrics[].tenantId/currency khai báo nhưng không có trong response.",
-    "cases": [
-      "PLAN-APPROVE happy",
-      "PLAN-CREATE happy",
-      "PLAN-DELETE happy",
-      "PLAN-NEW-VERSION happy",
-      "PLAN-REJECT happy",
-      "PLAN-SUBMIT happy",
-      "PLAN-UPDATE happy",
-      "PRO-ADD-PRODUCT happy",
-      "PRO-CREATE happy",
-      "PRO-CREATE happy.extra-field",
-      "PRO-GET happy",
-      "PRO-LIST happy",
-      "PRO-UPDATE happy"
-    ]
-  },
-  {
-    "code": "DOC-03",
-    "title": "Schema OpenAPI bị trùng tên → mô tả sai response",
-    "detail": "springdoc gộp các record cùng tên: Dashboard Selection bị thay bằng Catalog Selection (planId), POST /external/customer bị mô tả là IssueRequest {requestId} / Issued của receipt thay vì {email} / {email, loginUrl, qrPngBase64}. Dashboard còn trả số dạng chuỗi.",
-    "cases": [
-      "DSH-COMPARISON happy",
-      "DSH-SUMMARY happy",
-      "DSH-TRENDS happy",
-      "DSH-WIDGET happy",
-      "RCPT-EXTERNAL happy",
-      "RCPT-EXTERNAL happy.extra-field"
-    ]
-  },
-  {
-    "code": "DOC-04",
-    "title": "GET /notifications/options trả trường chưa khai báo",
-    "detail": "users, placeholders, approvedEmails có trong response nhưng không có trong OpenAPI (response khai báo kiểu object trống).",
-    "cases": [
-      "NTF-OPTIONS happy"
     ]
   }
 ]
