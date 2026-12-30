@@ -87,7 +87,7 @@ const test = base.extend<{ journey: Journey }>({
 test.describe.configure({ retries: 0 });
 test.skip(process.env.E2E_BUSINESS !== "1", "Business test environment required (E2E_BUSINESS=1)");
 
-test("Flow 05 · Product, Proposition, Plan and Sale Orchestrator", async ({ journey }) => {
+test("Flow 02 · Product, Proposition, Plan and Sale Orchestrator", async ({ journey }) => {
   const enterprise = await onboardEnterprise(journey);
   const partner = await onboardPartner(journey, enterprise);
   await createCatalog(journey, enterprise, partner);

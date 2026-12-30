@@ -1,0 +1,414 @@
+import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { MongoClient, ObjectId, type Document } from "mongodb";
+import { expect, test as base, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { actionLink } from "./helpers/action-link";
+
+/**
+ * Onboarding Tenant → Verify Email → Admin Login (Enterprise, then its Ecosystem Partner).
+ * Self-contained: every helper this flow needs lives in this file.
+ */
+
+interface Journey {
+  browser: Browser;
+  page: Page;
+  request: APIRequestContext;
+  enterprisePage: Page;
+  partnerPage: Page;
+  records: Record<string, string>;
+  runId: string;
+  verify(action: string): void;
+}
+
+type Tenant = Awaited<ReturnType<typeof onboard>>;
+
+type Session = Tenant & { password: string; accessToken: string };
+
+const test = base.extend<{ journey: Journey }>({
+  journey: async ({ browser, page, request }, use, info) => {
+    test.setTimeout(900_000);
+    const runId = "e2e" + randomUUID().slice(0, 8);
+    const existingBackend = process.env.E2E_ENV_MODE === "existing";
+    for (const key of ["E2E_ADMIN_URL", "E2E_ADMIN_EMAIL", "E2E_ADMIN_PASSWORD",
+      "E2E_API_URL", "E2E_KEYCLOAK_URL", "E2E_TEMPMAIL_URL", "E2E_MAIL_DOMAIN"]) env(key);
+    // On an existing backend the run deletes its own data afterwards (E2E_KEEP_DATA=1 keeps it for debugging).
+    const purge = existingBackend && process.env.E2E_KEEP_DATA !== "1";
+    if (purge) for (const key of ["E2E_MONGO_URI", "E2E_MONGO_DATABASE",
+      "E2E_KEYCLOAK_ADMIN_USERNAME", "E2E_KEYCLOAK_ADMIN_PASSWORD"]) env(key);
+    const records: Record<string, string> = { runId };
+    REQUEST_IDS.clear();
+    const enterpriseContext = await browser.newContext();
+    const partnerContext = await browser.newContext();
+    const enterprisePage = await enterpriseContext.newPage();
+    const partnerPage = await partnerContext.newPage();
+    // A frontend compiled against another backend must never submit data there.
+    for (const context of [page.context(), enterpriseContext, partnerContext]) {
+      await context.route("**/api/v1/**", route =>
+        new URL(route.request().url()).origin === new URL(env("E2E_API_URL")).origin
+          ? route.continue() : route.abort("blockedbyclient"));
+      context.on("response", response => {
+        if (new URL(response.url()).origin === new URL(env("E2E_API_URL")).origin) trackRequestId(response.headers());
+      });
+    }
+    if (!existingBackend) runLifecycle("verify-environment", runId, {});
+    try {
+      await use({ browser, page, request, enterprisePage, partnerPage, records, runId,
+        verify: (action) => { if (!existingBackend) runLifecycle(action, runId, records); } });
+    } finally {
+      try {
+        if (info.status !== info.expectedStatus) {
+          for (const [name, activePage] of [["eco", page], ["enterprise", enterprisePage], ["partner", partnerPage]] as const) {
+            if (!activePage.isClosed() && activePage.url() !== "about:blank") await info.attach(name + "-failure", {
+              body: await activePage.screenshot({ fullPage: true, mask: [activePage.locator('input[type="password"]')] }),
+              contentType: "image/png",
+            });
+          }
+        }
+        await info.attach("run-resources", { body: JSON.stringify(records, null, 2), contentType: "application/json" });
+        await Promise.all([enterpriseContext.close(), partnerContext.close()]);
+      } finally {
+        if (!existingBackend) runLifecycle("cleanup", runId, records);
+        else if (purge) {
+          // Mongo and Keycloak are cleaned independently, so one failing still lets the other run.
+          const [mongo, keycloak] = await Promise.allSettled([purgeRunData(runId, records), purgeRunRealms(request, runId, records)]);
+          await info.attach("cleanup", { contentType: "application/json", body: JSON.stringify({
+            mongo: mongo.status === "fulfilled" ? mongo.value : String(mongo.reason),
+            keycloak: keycloak.status === "fulfilled" ? keycloak.value : String(keycloak.reason) }, null, 2) });
+          for (const result of [mongo, keycloak]) if (result.status === "rejected") throw result.reason;
+        }
+      }
+    }
+  },
+});
+
+test.describe.configure({ retries: 0 });
+test.skip(process.env.E2E_BUSINESS !== "1", "Business test environment required (E2E_BUSINESS=1)");
+
+test("Flow 01 · Tenant onboarding, email verification and admin login", async ({ journey }) => {
+  const enterprise = await onboardEnterprise(journey);
+  await onboardPartner(journey, enterprise);
+});
+
+/** ECO Admin onboards an Enterprise; its admin verifies the email, sets a password and logs in. */
+async function onboardEnterprise(journey: Journey): Promise<Session> {
+  return test.step("01 · Onboard Enterprise → Verify Email → Admin Login", async () => {
+    const admin = await loginEcoAdmin(journey.page);
+    const tenant = await onboard(journey.page, "Enterprise", journey.runId);
+    const { records } = journey;
+    Object.assign(records, { enterpriseTenantId: tenant.tenantId, enterpriseDomain: tenant.url, enterpriseAdminEmail: tenant.email,
+      enterpriseRealm: tenant.realm });
+    const detail = await api(journey.request, admin.accessToken, "tenants/" + tenant.tenantId);
+    expect(detail.enterpriseId).toMatch(/^[a-f\d]{24}$/i);
+    records.enterpriseId = detail.enterpriseId;
+    journey.verify("verify-enterprise");
+
+    const password = await activate(journey.browser, journey.request, tenant);
+    const session = await login(journey.enterprisePage, tenant.url, tenant.email, password);
+    expectClaims(session, tenant.tenantId, "ENTERPRISE_ADMIN");
+    return { ...tenant, password, accessToken: session.accessToken };
+  });
+}
+
+/** Enterprise Admin onboards an Ecosystem Partner under itself; the partner admin verifies and logs in. */
+async function onboardPartner(journey: Journey, enterprise: Session): Promise<Session> {
+  return test.step("01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login", async () => {
+    await journey.enterprisePage.goto(new URL("/", enterprise.url).href);
+    const tenant = await onboard(journey.enterprisePage, "Ecosystem Partner", journey.runId + "p");
+    Object.assign(journey.records, { partnerId: tenant.tenantId, partnerDomain: tenant.url, partnerAdminEmail: tenant.email,
+      partnerRealm: tenant.realm });
+    const password = await activate(journey.browser, journey.request, tenant);
+    const session = await login(journey.partnerPage, tenant.url, tenant.email, password);
+    expectClaims(session, tenant.tenantId, "TENANT_ADMIN");
+    return { ...tenant, password, accessToken: session.accessToken };
+  });
+}
+
+function loginEcoAdmin(page: Page) {
+  return login(page, env("E2E_ADMIN_URL"), env("E2E_ADMIN_EMAIL"), env("E2E_ADMIN_PASSWORD"));
+}
+
+function expectClaims(session: { accessToken: string; keycloakClaims: Record<string, unknown> }, tenantId: string, role: string) {
+  expect(session.keycloakClaims.email_verified).toBe(true);
+  const claims = JSON.parse(Buffer.from(session.accessToken.split(".")[1], "base64url").toString());
+  expect(claims.tenantId).toBe(tenantId);
+  expect(claims.roles).toContain(role);
+}
+
+async function login(page: Page, url: string, email: string, password: string) {
+  await page.goto(url);
+  await expect(page.locator("#username")).toBeVisible();
+  expect(new URL(page.url()).origin).toBe(new URL(env("E2E_KEYCLOAK_URL")).origin);
+  await page.locator("#username").fill(email);
+  const passwordField = page.locator("#password");
+  if (!(await passwordField.isVisible())) {
+    await page.locator("#username").press("Enter");
+    await expect(passwordField).toBeVisible();
+  }
+  await passwordField.fill(password);
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.url() === new URL("/api/v1/auth/exchange", env("E2E_API_URL")).href && r.request().method() === "POST"),
+    passwordField.press("Enter"),
+  ]);
+  expect(response.status()).toBe(200);
+  const session = await response.json();
+  await expect(page).toHaveURL(u => u.host === new URL(url).host && !u.pathname.includes("callback"));
+  return session;
+}
+
+/** Tenant Onboarding page: Partner type and Country are CoreSelect (button + listbox), not native selects. */
+async function onboard(page: Page, partnerType: string, name: string) {
+  const email = randomUUID().replaceAll("-", "") + "@" + env("E2E_MAIL_DOMAIN");
+  await page.goto(new URL("/partner/tenants/onboarding", page.url()).href);
+  await expect(page.getByRole("heading", { name: "Tenant Onboarding" })).toBeVisible();
+  await pick(page, /^Partner type \*/, partnerType);
+  await page.getByLabel(/^Tenant name/).fill(name);
+  await page.getByLabel(/^(Subdomain|Domain path)/).fill(name);
+  await expect(page.getByText("This domain is available.")).toBeVisible();
+  await page.getByLabel(/^Email \*/).fill(email);
+  await page.getByLabel(/^First name/).fill("Test");
+  await page.getByLabel(/^Last name/).fill("Admin");
+  await page.getByLabel(/^Contact first name/).fill("Test");
+  await page.getByLabel(/^Contact last name/).fill("Admin");
+  await pick(page, /^Country \*/, "Vietnam", "Vietnam");
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.url() === new URL("/api/v1/tenants", env("E2E_API_URL")).href && r.request().method() === "POST"),
+    click(page, "Create tenant"),
+  ]);
+  expect(response.status()).toBe(201);
+  const tenant = await response.json();
+  expect(tenant.tenantId).toMatch(/^[a-f\d]{24}$/i);
+  const domain = response.request().postDataJSON().domainUrl as string;
+  return { ...tenant as { tenantId: string; realm: string }, email, name, url: new URL(page.url()).protocol + "//" + domain };
+}
+
+async function activate(browser: Browser, request: APIRequestContext, tenant: Tenant) {
+  const context = await browser.newContext();
+  try {
+    return await setPassword(await context.newPage(), request, tenant);
+  } finally {
+    await context.close();
+  }
+}
+
+async function setPassword(page: Page, request: APIRequestContext, tenant: Tenant) {
+  const password = randomUUID() + "aB9!";
+  const verification = await actionLink(request, tenant.email, tenant.realm);
+  await page.goto(verification.url);
+  const confirm = page.getByRole("link", { name: /proceed/i })
+    .or(page.locator("form").getByRole("button", { name: /proceed|continue/i })).first();
+  if (await confirm.isVisible()) await confirm.click();
+  const newPassword = page.locator("#password-new");
+  if (!(await newPassword.isVisible())) {
+    // sendVerifyEmail can finish verification without setting the user's first credential.
+    await page.goto(tenant.url);
+    await page.locator('a[href*="reset-credentials"]').click();
+    await page.locator("#username").fill(tenant.email);
+    await page.locator("form input[type=submit], form button[type=submit]").first().click();
+    await page.goto((await actionLink(request, tenant.email, tenant.realm, verification.id)).url);
+    if (await confirm.isVisible()) await confirm.click();
+  }
+  await newPassword.fill(password);
+  await page.locator("#password-confirm").fill(password);
+  await page.locator("form input[type=submit], form button[type=submit]").first().click();
+  await expect(newPassword).toBeHidden();
+  return password;
+}
+
+const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+
+/** fe-core CoreSelect: a trigger button inside the field label, then a listbox of option buttons. */
+async function pick(page: Page, label: RegExp, option: string, search?: string) {
+  await page.locator("main").getByLabel(label).first().click(); // Sidebar links carry aria-labels too (e.g. "Users").
+  const panel = page.locator(".fe-select__panel");
+  await expect(panel).toBeVisible();
+  if (search) await panel.locator(".fe-select__search").fill(search);
+  await panel.getByRole("option", { name: option, exact: true }).click();
+  await expect(panel).toBeHidden();
+}
+
+function env(name: string) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing test configuration: ${name}`);
+  return value;
+}
+
+async function api(request: APIRequestContext, token: string, path: string,
+  method: "GET" | "POST" = "GET", status = 200, data?: unknown) {
+  const url = new URL("/api/v1/" + path, env("E2E_API_URL"));
+  const response = await request.fetch(url.href, { method, data, maxRedirects: 0, headers: { Authorization: `Bearer ${token}` } });
+  trackRequestId(response.headers());
+  expect(response.status(), `${method} ${url.pathname}${url.search}: ${await response.text()}`).toBe(status);
+  return response.json();
+}
+
+/**
+ * Ecofood collections a flow writes to, each with the stored field names (snake_case or camelCase, as persisted)
+ * through which a document points at a tenant, user, product, plan... of this run. Shared catalogs (role,
+ * permission, sequence) are never touched.
+ */
+const RUN_REFERENCES: Record<string, string[]> = {
+  tenant: ["_id", "party_to_party_relation.to_party_identifier"],
+  enterprise: ["_id"],
+  app_user: ["party_to_party_relation.to_party_identifier"],
+  user_role: ["user_identifier", "tenant_identifier"],
+  user_group_entity: ["user_identifier"],
+  group: ["_id", "party_to_party_relation.to_party_identifier"],
+  group_entity: ["group_identifier"],
+  group_role: ["group_identifier"],
+  product: ["_id", "enterprise_identifier"],
+  product_process: ["product_identifier"],
+  product_version: ["product_identifier"],
+  product_audit: ["product_identifier"],
+  product_costing_attribute: ["productProcessId"],
+  product_definition_attribute: ["productProcessId"],
+  product_overview_attribute: ["productProcessId"],
+  proposition: ["_id", "enterpriseId", "owningTenantId"],
+  orchestrator: ["_id", "tenantId", "propositionId"],
+  invoice: ["_id", "tenantId", "distributionPartnerId"],
+  submission: ["tenantId"],
+  actual_metrics: ["tenantId", "propositionId"],
+  notification: ["tenantId", "recipientUserId", "submissionId"],
+  notification_read: ["tenantId", "userId", "notificationId"],
+  complaint: ["tenantId", "invoiceId"],
+  file: ["tenant_id"],
+  audit_events: ["tenantId"],
+};
+
+/**
+ * E2E_ENV_MODE=existing: deletes what this run created in Mongo. Starts from the IDs in records, then follows
+ * references (tenant → users, products, propositions, invoices...) until nothing new matches. Only documents
+ * pointing at this run's own fresh IDs can match. Keycloak: see purgeRunRealms.
+ */
+async function purgeRunData(runId: string, records: Record<string, string>) {
+  const ids = new Set(Object.entries(records)
+    .filter(([key, value]) => key !== "runId" && OBJECT_ID.test(value)).map(([, value]) => value.toLowerCase()));
+  const deleted: Record<string, number> = {};
+  if (!ids.size && !REQUEST_IDS.size) return deleted;
+  const client = await MongoClient.connect(env("E2E_MONGO_URI"));
+  try {
+    const db = client.db(env("E2E_MONGO_DATABASE"));
+    for (let pass = 0, before = -1; pass < 8 && ids.size !== before; pass++) {
+      before = ids.size;
+      const values = [...ids].flatMap(id => [id, new ObjectId(id)]);
+      for (const [name, fields] of Object.entries(RUN_REFERENCES)) {
+        const docs = await db.collection(name)
+          .find({ $or: fields.map(field => ({ [field]: { $in: values } })) }).limit(501).toArray();
+        if (docs.length > 500) throw new Error(`Cleanup refused: over 500 ${name} documents match run ${runId}`);
+        const owned = docs.filter(doc => ownedByRun(name, doc, ids, runId));
+        if (!owned.length) continue;
+        owned.forEach(doc => { if (OBJECT_ID.test(String(doc._id))) ids.add(String(doc._id).toLowerCase()); });
+        const result = await db.collection(name).deleteMany({ _id: { $in: owned.map(doc => doc._id) } });
+        deleted[name] = (deleted[name] ?? 0) + result.deletedCount;
+      }
+    }
+    // Audit rows of this run's own requests, including those logged under the ECO tenant (e.g. onboarding).
+    if (REQUEST_IDS.size) {
+      const audit = await db.collection("audit_events").deleteMany({ requestId: { $in: [...REQUEST_IDS] } });
+      deleted.audit_events = (deleted.audit_events ?? 0) + audit.deletedCount;
+    }
+  } finally {
+    await client.close();
+  }
+  return deleted;
+}
+
+/**
+ * Deletes the run's Keycloak realm(s): the Enterprise realm, which a sub-tenant partner shares, plus the partner's
+ * own realm when it has one. Deleting a realm removes its users and client too. Only realms named after runId.
+ */
+async function purgeRunRealms(request: APIRequestContext, runId: string, records: Record<string, string>) {
+  const realms = [...new Set([records.enterpriseRealm, records.partnerRealm].filter(Boolean))];
+  const deleted: Record<string, number> = {};
+  if (!realms.length) return deleted;
+  const keycloak = env("E2E_KEYCLOAK_URL");
+  const login = await request.post(new URL("/realms/master/protocol/openid-connect/token", keycloak).href, {
+    form: { grant_type: "password", client_id: "admin-cli",
+      username: env("E2E_KEYCLOAK_ADMIN_USERNAME"), password: env("E2E_KEYCLOAK_ADMIN_PASSWORD") },
+  });
+  expect(login.status(), "Keycloak admin login (realm master, admin-cli)").toBe(200);
+  const { access_token: token } = await login.json();
+  for (const realm of realms) {
+    if (!realm.startsWith(runId) || realm === "master")
+      throw new Error(`Cleanup refused: realm ${realm} does not belong to run ${runId}`);
+    const response = await request.delete(new URL("/admin/realms/" + encodeURIComponent(realm), keycloak).href,
+      { headers: { Authorization: `Bearer ${token}` } });
+    expect([204, 404], `DELETE Keycloak realm ${realm}`).toContain(response.status());
+    deleted["keycloak realm " + realm] = response.status() === 204 ? 1 : 0;
+  }
+  return deleted;
+}
+
+/** X-Request-Id of every backend call this run makes; the backend stores it on each audit_events row. */
+const REQUEST_IDS = new Set<string>();
+
+function trackRequestId(headers: Record<string, string>) {
+  const id = headers["x-request-id"];
+  if (id) REQUEST_IDS.add(id);
+}
+
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+
+/** Tenants: only this run's (named after runId), never ECO. Users: only those whose every tenant is this run's. */
+function ownedByRun(collection: string, doc: Document, ids: Set<string>, runId: string) {
+  if (collection === "tenant")
+    return doc.partner_type?.partner_type_code !== "ECO" && String(doc.tenant_name ?? "").startsWith(runId);
+  if (collection === "app_user")
+    return (doc.party_to_party_relation ?? []).every((r: { to_party_identifier?: unknown }) =>
+      r.to_party_identifier == null || ids.has(String(r.to_party_identifier)));
+  return true;
+}
+
+function runLifecycle(action: string, runId: string, records: Record<string, string>) {
+  const adapter = process.env.E2E_LIFECYCLE_SCRIPT;
+  if (adapter) {
+    execFileSync(process.execPath, [adapter, action, runId], {
+      input: JSON.stringify(records), stdio: ["pipe", "inherit", "inherit"], timeout: 180_000,
+    });
+    return;
+  }
+  if (!/^e2e[a-f0-9]{8}$/.test(runId)) throw new Error("Invalid test project name");
+  const file = process.env.E2E_COMPOSE_FILE;
+  if (!file) throw new Error("Set E2E_COMPOSE_FILE to the isolated staging compose file");
+  const compose = (...args: string[]) => execFileSync("docker", ["compose", "-f", file, "-p", runId, ...args], { encoding: "utf8" });
+  type Service = { container_name?: string; volumes?: { type: string; read_only?: boolean }[]; ports?: { published?: string | number }[] };
+  const config: { volumes?: Record<string, { external?: boolean; name?: string }>; services: Record<string, Service> } =
+    JSON.parse(compose("config", "--format", "json"));
+  for (const volume of Object.values(config.volumes ?? {})) {
+    if (volume.external || !volume.name?.startsWith(runId + "_")) throw new Error("Expected project-owned volumes");
+  }
+  for (const service of Object.values(config.services)) {
+    if (service.container_name || service.volumes?.some(v => v.type === "bind" && !v.read_only))
+      throw new Error("Expected isolated container names and project-owned writable storage");
+  }
+  const mongo = process.env.E2E_MONGO_SERVICE || "mongo";
+  const database = process.env.E2E_MONGO_DATABASE;
+  if (!config.services[mongo] || !database || !/^[a-z0-9_]*test[a-z0-9_]*$/i.test(database))
+    throw new Error("Configure the Mongo test database and its compose service");
+  const id = (value: string | undefined, name: string) => {
+    if (!value || !/^[a-f0-9]{24}$/.test(value)) throw new Error("Invalid " + name);
+    return value;
+  };
+  if (action === "verify-environment") {
+    // Bindings must resolve to the stack being started; an occupied port fails compose up.
+    for (const [key, serviceKey] of [["E2E_KEYCLOAK_URL", "E2E_IDP_SERVICE"], ["E2E_API_URL", "E2E_API_SERVICE"], ["E2E_ADMIN_URL", "E2E_FRONTEND_SERVICE"]]) {
+      const url = new URL(env(key));
+      const service = config.services[process.env[serviceKey] ?? ""];
+      if (!/^(?:127\.0\.0\.1|localhost|[\w.-]+\.localhost)$/.test(url.hostname) ||
+          !service?.ports?.some(p => Number(p.published) === Number(url.port || (url.protocol === "https:" ? 443 : 80))))
+        throw new Error(key + " must address the local port published by " + serviceKey);
+    }
+    try { compose("up", "-d", "--wait", "--wait-timeout", "120"); }
+    catch (err) { compose("down", "--volumes"); throw err; }
+  } else if (action === "verify-enterprise") {
+    const enterpriseId = id(records.enterpriseId, "enterprise ID");
+    compose("exec", "-T", mongo, "mongosh", "--quiet", database, "--eval",
+      `if (!db.enterprise.findOne({_id:ObjectId("${enterpriseId}")})) quit(2)`);
+  } else if (action === "verify-invoice") {
+    const filter = JSON.stringify({ tenantId: id(records.partnerId, "partner ID"), planId: id(records.planId, "plan ID") });
+    const transactionId = JSON.stringify(records.transactionId);
+    compose("exec", "-T", mongo, "mongosh", "--quiet", database, "--eval",
+      `const docs=db.invoice.find(${filter}).toArray(); if(docs.length!==1 || String(docs[0]._id)!==${transactionId}) quit(2)`);
+  } else if (action === "cleanup") {
+    compose("down", "--volumes", "--remove-orphans");
+  } else throw new Error("Unknown lifecycle action");
+}

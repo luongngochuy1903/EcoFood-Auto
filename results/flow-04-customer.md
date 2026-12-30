@@ -1,10 +1,10 @@
-# Flow 07 · Customer registration, purchase and complaint
+# Flow 04 · Customer registration, purchase and complaint
 
 - **Result:** PASSED
 - **Started:** 2026-12-30T08:24:19.588Z
 - **Duration:** 1m 50s
 - **Tests:** 1 (passed 1, failed 0, flaky 0, skipped 0)
-- **Command:** `node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-07-customer.spec.ts --workers=1` with E2E_BUSINESS=1
+- **Command:** `node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-04-customer.spec.ts --workers=1` with E2E_BUSINESS=1
 
 ## Environment
 
@@ -19,7 +19,7 @@
 - corefe: main @ e4f89e9
 - auto: main @ c5c3975 (+ uncommitted changes)
 
-## Flow 07 · Customer registration, purchase and complaint
+## Flow 04 · Customer registration, purchase and complaint
 
 Status: **passed** (1m 47s)
 

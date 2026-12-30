@@ -1,10 +1,10 @@
-# Flow 06 · Sale transaction, data access rules and Business Dashboard
+# Flow 03 · Sale transaction, data access rules and Business Dashboard
 
 - **Result:** PASSED
 - **Started:** 2026-12-30T08:22:23.322Z
 - **Duration:** 1m 54s
 - **Tests:** 1 (passed 1, failed 0, flaky 0, skipped 0)
-- **Command:** `node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-06-sale-dashboard.spec.ts --workers=1` with E2E_BUSINESS=1
+- **Command:** `node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-03-sale-dashboard.spec.ts --workers=1` with E2E_BUSINESS=1
 
 ## Environment
 
@@ -19,7 +19,7 @@
 - corefe: main @ e4f89e9
 - auto: main @ c5c3975 (+ uncommitted changes)
 
-## Flow 06 · Sale transaction, data access rules and Business Dashboard
+## Flow 03 · Sale transaction, data access rules and Business Dashboard
 
 Status: **passed** (1m 51s)
 

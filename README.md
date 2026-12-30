@@ -1,13 +1,13 @@
 # EcoFood Automation Test
 
-Ba smoke test kiểm tra frontend image (flow 01–03) và bốn flow nghiệp vụ (flow 04–07). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa hầu hết helper nó cần. Chỉ có `actionLink` (đọc link xác minh/đặt mật khẩu trong hộp thư tạm) nằm ở `tests/e2e/helpers/action-link.ts` và được import chung. Khi sửa các helper khác (login, onboard, `pick`...), sửa ở cả các file có helper đó. `actionLink` đi theo redirect của link tracking Brevo (`*.sendibt*.com`) mà không mở link thật, nên không cần tắt click tracking. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
+Bốn flow nghiệp vụ (flow 01–04). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa hầu hết helper nó cần. Chỉ có `actionLink` (đọc link xác minh/đặt mật khẩu trong hộp thư tạm) nằm ở `tests/e2e/helpers/action-link.ts` và được import chung. Khi sửa các helper khác (login, onboard, `pick`...), sửa ở cả các file có helper đó. `actionLink` đi theo redirect của link tracking Brevo (`*.sendibt*.com`) mà không mở link thật, nên không cần tắt click tracking. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
 
 | Flow | Bước |
 |---|---|
-| 04 | Onboard Enterprise (ECO Admin) → Verify Email → Enterprise Admin Login → onboard Ecosystem Partner → Partner Admin Login |
-| 05 | Flow 04 → Create Product → Approve Product → Create Proposition → Create Plan (submit + approve) → Partner tạo Sale Orchestrator |
-| 06 | Flow 05 → Submit Transaction (200) → Data Access Rules → Verify Dashboard (Enterprise và Ecosystem Partner) |
-| 07 | Flow 05 (Sale Orchestrator bật Create Customer) → Partner đọc QR customer portal (`GET /api/v1/external/customer`) → Partner bán với `invoiceHolder.email` (tạo Customer, Keycloak gửi email mời) → Customer kích hoạt và đăng nhập → thấy hóa đơn → khiếu nại → Partner xử lý → Customer thấy kết quả |
+| 01 | Onboard Enterprise (ECO Admin) → Verify Email → Enterprise Admin Login → onboard Ecosystem Partner → Partner Admin Login |
+| 02 | Flow 01 → Create Product → Approve Product → Create Proposition → Create Plan (submit + approve) → Partner tạo Sale Orchestrator |
+| 03 | Flow 02 → Submit Transaction (200) → Data Access Rules → Verify Dashboard (Enterprise và Ecosystem Partner) |
+| 04 | Flow 02 (Sale Orchestrator bật Create Customer) → Partner đọc QR customer portal (`GET /api/v1/external/customer`) → Partner bán với `invoiceHolder.email` (tạo Customer, Keycloak gửi email mời) → Customer kích hoạt và đăng nhập → thấy hóa đơn → khiếu nại → Partner xử lý → Customer thấy kết quả |
 
 Chi tiết theo source hiện tại:
 
@@ -49,7 +49,7 @@ Mọi dropdown của form (Partner type, Country, Distribution partners, Country
 ```powershell
 $env:E2E_BUSINESS = "1"
 try {
-    node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-06-sale-dashboard.spec.ts --workers=1
+    node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-03-sale-dashboard.spec.ts --workers=1
 } finally {
     Remove-Item Env:E2E_BUSINESS
 }
@@ -79,7 +79,7 @@ Dọn dữ liệu (`contract-teardown`, cần `E2E_ENV_MODE=existing`, `E2E_MONG
 - các dòng `audit_events` có `X-Request-Id` của run;
 - realm Keycloak của run.
 
-Logic giống flow 04–06: chỉ xóa tenant/realm đặt tên theo run ID.
+Logic giống flow 01–03: chỉ xóa tenant/realm đặt tên theo run ID.
 
 Lưu ý:
 
@@ -91,4 +91,4 @@ node --env-file=.env ./node_modules/@playwright/test/cli.js test --project=contr
 npm run test:contract:cases
 ```
 
-Đổi tên file spec để chạy flow 04 hoặc 05. Thêm `--headed` để xem trình duyệt. Trace và ảnh lỗi có thể chứa dữ liệu của phiên test, nên chỉ cấp quyền xem artifact cho nhóm test.
+Đổi tên file spec để chạy flow 01 hoặc 02. Thêm `--headed` để xem trình duyệt. Trace và ảnh lỗi có thể chứa dữ liệu của phiên test, nên chỉ cấp quyền xem artifact cho nhóm test.

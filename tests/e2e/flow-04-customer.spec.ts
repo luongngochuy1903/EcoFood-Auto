@@ -5,8 +5,9 @@ import { expect, test as base, type APIRequestContext, type Browser, type Locato
 import { actionLink } from "./helpers/action-link";
 
 /**
- * Flow 05 → Submit Transaction (200) → Data Access Rules → Verify Dashboard
- * (Enterprise: Proposition-level target; Ecosystem Partner: partner target).
+ * Flow 04 · Customer journey: a sale by a distribution partner creates the Customer, the Customer activates the account and
+ * logs in and sees the invoice, files a complaint; the partner resolves it and the Customer sees the answer.
+ * Steps 01-06 prepare the Enterprise, partner and sellable Plan (as in Flow 03, with Create Customer switched on).
  * Self-contained: every helper this flow needs lives in this file.
  */
 
@@ -16,6 +17,7 @@ interface Journey {
   request: APIRequestContext;
   enterprisePage: Page;
   partnerPage: Page;
+  customerPage: Page;
   records: Record<string, string>;
   runId: string;
   verify(action: string): void;
@@ -24,6 +26,8 @@ interface Journey {
 type Tenant = Awaited<ReturnType<typeof onboard>>;
 
 type Session = Tenant & { password: string; accessToken: string };
+
+type Customer = { email: string; realm: string; tenantId: string; portalUrl: string; accessToken?: string };
 
 /** Expected values entered on the Proposition (current quarter, in the Proposition currency). */
 const TARGETS = { propositionRevenue: 1000, partnerRevenue: 400, salePrice: 100, unitCost: 1 } as const;
@@ -45,8 +49,10 @@ const test = base.extend<{ journey: Journey }>({
     const partnerContext = await browser.newContext();
     const enterprisePage = await enterpriseContext.newPage();
     const partnerPage = await partnerContext.newPage();
+    const customerContext = await browser.newContext();
+    const customerPage = await customerContext.newPage();
     // A frontend compiled against another backend must never submit data there.
-    for (const context of [page.context(), enterpriseContext, partnerContext]) {
+    for (const context of [page.context(), enterpriseContext, partnerContext, customerContext]) {
       await context.route("**/api/v1/**", route =>
         new URL(route.request().url()).origin === new URL(env("E2E_API_URL")).origin
           ? route.continue() : route.abort("blockedbyclient"));
@@ -56,12 +62,12 @@ const test = base.extend<{ journey: Journey }>({
     }
     if (!existingBackend) runLifecycle("verify-environment", runId, {});
     try {
-      await use({ browser, page, request, enterprisePage, partnerPage, records, runId,
+      await use({ browser, page, request, enterprisePage, partnerPage, customerPage, records, runId,
         verify: (action) => { if (!existingBackend) runLifecycle(action, runId, records); } });
     } finally {
       try {
         if (info.status !== info.expectedStatus) {
-          for (const [name, activePage] of [["eco", page], ["enterprise", enterprisePage], ["partner", partnerPage]] as const) {
+          for (const [name, activePage] of [["eco", page], ["enterprise", enterprisePage], ["partner", partnerPage], ["customer", customerPage]] as const) {
             if (!activePage.isClosed() && activePage.url() !== "about:blank") await info.attach(name + "-failure", {
               body: await activePage.screenshot({ fullPage: true, mask: [activePage.locator('input[type="password"]')] }),
               contentType: "image/png",
@@ -69,16 +75,18 @@ const test = base.extend<{ journey: Journey }>({
           }
         }
         await info.attach("run-resources", { body: JSON.stringify(records, null, 2), contentType: "application/json" });
-        await Promise.all([enterpriseContext.close(), partnerContext.close()]);
+        await Promise.all([enterpriseContext.close(), partnerContext.close(), customerContext.close()]);
       } finally {
         if (!existingBackend) runLifecycle("cleanup", runId, records);
         else if (purge) {
           // Mongo and Keycloak are cleaned independently, so one failing still lets the other run.
-          const [mongo, keycloak] = await Promise.allSettled([purgeRunData(runId, records), purgeRunRealms(request, runId, records)]);
+          const [mongo, keycloak, customer] = await Promise.allSettled([purgeRunData(runId, records),
+            purgeRunRealms(request, runId, records), purgeRunCustomer(request, runId, records)]);
           await info.attach("cleanup", { contentType: "application/json", body: JSON.stringify({
             mongo: mongo.status === "fulfilled" ? mongo.value : String(mongo.reason),
-            keycloak: keycloak.status === "fulfilled" ? keycloak.value : String(keycloak.reason) }, null, 2) });
-          for (const result of [mongo, keycloak]) if (result.status === "rejected") throw result.reason;
+            keycloak: keycloak.status === "fulfilled" ? keycloak.value : String(keycloak.reason),
+            customer: customer.status === "fulfilled" ? customer.value : String(customer.reason) }, null, 2) });
+          for (const result of [mongo, keycloak, customer]) if (result.status === "rejected") throw result.reason;
         }
       }
     }
@@ -88,13 +96,17 @@ const test = base.extend<{ journey: Journey }>({
 test.describe.configure({ retries: 0 });
 test.skip(process.env.E2E_BUSINESS !== "1", "Business test environment required (E2E_BUSINESS=1)");
 
-test("Flow 06 · Sale transaction, data access rules and Business Dashboard", async ({ journey }) => {
+test("Flow 04 · Customer registration, purchase and complaint", async ({ journey }) => {
   const enterprise = await onboardEnterprise(journey);
   const partner = await onboardPartner(journey, enterprise);
   await createCatalog(journey, enterprise, partner);
-  await submitTransaction(journey, partner);
-  await createDataAccessRules(journey, enterprise, partner);
-  await verifyDashboards(journey, enterprise, partner);
+  const customer = await readCustomerPortal(journey, partner);
+  await sellToCustomer(journey, partner, customer);
+  await activateAndLoginCustomer(journey, customer);
+  await verifyInvoiceLinked(journey, customer);
+  await fileComplaint(journey, customer);
+  await handleComplaint(journey, partner);
+  await verifyCustomerSeesResolution(journey, customer);
 });
 
 /** ECO Admin onboards an Enterprise; its admin verifies the email, sets a password and logs in. */
@@ -233,6 +245,11 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
     await partnerPage.locator(".sale-plan-picker").getByRole("button").first().click();
     await partnerPage.getByRole("option", { name: new RegExp("^" + escape(journey.runId)) }).click();
     await partnerPage.keyboard.press("Escape");
+    // Without "Create Customer" a sale is never linked to the buyer's account.
+    await partnerPage.getByRole("button", { name: "Invoice Holder" }).click();
+    const createCustomer = partnerPage.locator("label.sale-field--inline", { hasText: "Create Customer" }).getByRole("switch");
+    await createCustomer.check({ force: true }); // The native checkbox is visually hidden behind the slide toggle.
+    await expect(createCustomer).toBeChecked();
     const orchestrator = await clickAndWait(partnerPage, "Save", "POST",
       new RegExp(`/propositions/${records.propositionId}/sale-orchestrators$`), 201);
     records.saleOrchestratorId = orchestrator.id;
@@ -242,162 +259,206 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
   });
 }
 
-/** Partner submits one unit of the Plan through the sales API; the invoice is accepted. */
-async function submitTransaction(journey: Journey, partner: Session) {
-  return test.step("07 · Submit Transaction (200)", async () => {
-    const { records, request } = journey;
-    const response = await request.post(new URL("/api/v1/sales/transactions", env("E2E_API_URL")).href, {
-      headers: { Authorization: `Bearer ${partner.accessToken}` }, maxRedirects: 0,
-      data: { transaction: { invoices: [{ items: [{ planId: records.planId, quantity: 1 }] }] } },
-    });
-    trackRequestId(response.headers());
-    expect(response.status(), "POST /api/v1/sales/transactions").toBe(200);
-    const body = await response.json();
-    expect(body.transaction.invoices).toHaveLength(1);
-    expect(body.transaction.invoices[0], JSON.stringify(body.transaction.invoices[0].error)).toMatchObject({ result: "ACCEPTED" });
-
-    // Sales-API invoices carry plan/proposition/orchestrator on each planLines[] entry, not on the invoice.
-    type PlanLine = { planId: string };
-    const invoices = async () => (await api(request, partner.accessToken, "transactions?size=100")).content
-      .filter((invoice: { planLines?: PlanLine[] }) => (invoice.planLines ?? []).some(line => line.planId === records.planId));
-    await expect.poll(async () => (await invoices()).length, { timeout: 60_000 }).toBe(1);
-    const [invoice] = await invoices();
-    expect(invoice).toMatchObject({ tenantId: partner.tenantId, distributionPartnerId: partner.tenantId,
-      currency: records.currency, status: "ACCEPTED" });
-    expect(invoice.planLines).toHaveLength(1);
-    expect(invoice.planLines[0]).toMatchObject({ planId: records.planId, orchestratorId: records.saleOrchestratorId,
-      quantity: 1, snapshot: { propositionId: records.propositionId, productId: records.productId } });
-    expect(Number(invoice.totalAmount)).toBe(Number(invoice.planLines[0].amount));
-    records.transactionId = invoice.id;
-    records.invoiceAmount = String(invoice.totalAmount);
-    journey.verify("verify-invoice");
+/**
+ * The distribution partner's system reads the customer-portal QR it prints on the bill (GET /external/customer: no body,
+ * no side effect). The Customer account is not created here: the sale in step 08 creates it from invoiceHolder.email.
+ */
+async function readCustomerPortal(journey: Journey, partner: Session): Promise<Customer> {
+  return test.step("07 · Partner reads the customer-portal QR", async () => {
+    const { records, request, runId } = journey;
+    // The email starts with the run ID: that is how cleanup recognises this account in the shared customer tenant.
+    const email = `${runId}c${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase();
+    const publicApi = async (path: string) => {
+      const response = await request.get(new URL("/api/v1/auth/customers/" + path, env("E2E_API_URL")).href);
+      trackRequestId(response.headers());
+      expect(response.status(), "GET " + path).toBe(200);
+      return response.json();
+    };
+    const { tenantId } = await publicApi("default-tenant");
+    const { realm } = await publicApi("config?tenantId=" + tenantId);
+    // Recorded before the account exists, so that cleanup finds it even if the next call half-succeeds.
+    Object.assign(records, { customerRealmName: realm, customerEmail: email });
+    const portal = await api(request, partner.accessToken, "external/customer");
+    expect(new URL(portal.loginUrl).pathname, "the QR opens the customer portal").toBe("/customer");
+    expect(Buffer.from(portal.qrPngBase64, "base64").subarray(0, 4).toString("hex"), "qrPngBase64 is a PNG").toBe("89504e47");
+    return { email, realm, tenantId, portalUrl: portal.loginUrl };
   });
 }
 
-/**
- * Enterprise Admin grants Business Dashboard access through Data Access Rules: one rule on its own
- * tenant (itself) and one on the partner tenant (itself + the partner admin).
- */
-async function createDataAccessRules(journey: Journey, enterprise: Session, partner: Session) {
-  return test.step("08 · Data Access Rules for the Business Dashboard", async () => {
-    const page = journey.enterprisePage;
-    const rules: [Tenant, string, string[]][] = [
-      [enterprise, "enterprise", [enterprise.email]],
-      [partner, "ecosystem partner", [enterprise.email, partner.email]],
-    ];
-    for (const [tenant, type, emails] of rules) {
-      await page.goto(new URL("/users/data-access-rules/new", enterprise.url).href);
-      await expect(page.getByRole("heading", { name: "New Data Access Rule" })).toBeVisible();
-      await pick(page, /^Business Entity/, `${tenant.name} - ${type}`);
-      await page.getByLabel(/^Rule Name/).fill(`${journey.runId} ${type}`);
-      await page.getByLabel(/^Description/).fill("E2E Business Dashboard access");
-      await multiPick(page, /^Entity Type/, "Business Dashboard");
-      await click(page, "Next");
-      for (const email of emails) await multiPick(page, /^Users/, new RegExp(escape(`(${email})`)));
-      const rule = await clickAndWait(page, "Save", "POST", /\/api\/v1\/data-access-rules$/, 201);
-      expect(rule).toMatchObject({ businessEntityId: tenant.tenantId, accessLevel: "FULL_ACCESS",
-        accessEntityTypes: ["BUSINESS_DASHBOARD"], assignedUserCount: emails.length });
-      journey.records[`dataAccessRule-${tenant.tenantId}`] = rule.id;
+/** The Customer opens the verification email, sets a password and signs in to the Customer Portal. */
+async function activateAndLoginCustomer(journey: Journey, customer: Customer) {
+  await test.step("09 · Customer verifies the email, sets a password and logs in", async () => {
+    const page = journey.customerPage;
+    const password = await setCustomerPassword(journey, customer);
+
+    await page.goto(customer.portalUrl);
+    await click(page, "Log in");
+    await expect(page.locator("#username")).toBeVisible();
+    expect(new URL(page.url()).origin).toBe(new URL(env("E2E_KEYCLOAK_URL")).origin);
+    await page.locator("#username").fill(customer.email);
+    const passwordField = page.locator("#password");
+    if (!(await passwordField.isVisible())) {
+      await page.locator("#username").press("Enter");
+      await expect(passwordField).toBeVisible();
     }
+    await passwordField.fill(password);
+    const exchange = page.waitForResponse(r => r.url() === new URL("/api/v1/auth/exchange", env("E2E_API_URL")).href
+      && r.request().method() === "POST", { timeout: 60_000 });
+    await passwordField.press("Enter");
+    // A new account has no name yet, so Keycloak may ask for it before it lets the Customer in.
+    const asksForName = page.locator("#firstName");
+    await Promise.race([exchange, asksForName.waitFor({ timeout: 60_000 }).catch(() => {})]);
+    if (await asksForName.isVisible()) await completeProfile(page);
+    const response = await exchange;
+    expect(response.status(), "POST /api/v1/auth/exchange").toBe(200);
+    const session = await response.json();
+    const claims = JSON.parse(Buffer.from(session.accessToken.split(".")[1], "base64url").toString());
+    expect(claims.tenantId).toBe(customer.tenantId);
+    expect(claims.roles ?? []).not.toContain("TENANT_ADMIN");
+    customer.accessToken = session.accessToken;
+    journey.records.customerUserId = claims.sub;
+    await expect(page.getByRole("heading", { name: "Purchase History" }).first()).toBeVisible();
   });
+}
+
+async function setCustomerPassword(journey: Journey, customer: Customer) {
+  const { request } = journey;
+  const context = await journey.browser.newContext();
+  try {
+    const page = await context.newPage();
+    const password = randomUUID() + "aB9!";
+    const newPassword = page.locator("#password-new");
+    const proceed = page.getByRole("link", { name: /proceed/i })
+      .or(page.locator("form").getByRole("button", { name: /proceed|continue/i })).first();
+    const open = async (url: string) => {
+      await page.goto(url);
+      if (await proceed.isVisible()) {
+        await proceed.click();
+        await page.waitForLoadState("networkidle");
+      }
+      if (await page.locator("#firstName").isVisible()) await completeProfile(page);
+    };
+    const verification = await actionLink(request, customer.email, customer.realm);
+    await open(verification.url);
+    if (!(await newPassword.isVisible())) {
+      // Verifying the email does not set a first password: ask for one through "Forgot Password".
+      await page.goto(customer.portalUrl);
+      await click(page, "Log in");
+      await page.locator('a[href*="reset-credentials"]').click();
+      await page.locator("#username").fill(customer.email);
+      await submitKeycloakForm(page);
+      await open((await actionLink(request, customer.email, customer.realm, verification.id)).url);
+    }
+    await newPassword.fill(password);
+    await page.locator("#password-confirm").fill(password);
+    await submitKeycloakForm(page);
+    await expect(newPassword).toBeHidden();
+    if (await page.locator("#firstName").isVisible()) await completeProfile(page);
+    return password;
+  } finally {
+    await context.close();
+  }
+}
+
+const submitKeycloakForm = (page: Page) => page.locator("form input[type=submit], form button[type=submit]").first().click();
+
+async function completeProfile(page: Page) {
+  await page.locator("#firstName").fill("E2E");
+  await page.locator("#lastName").fill("Customer");
+  await submitKeycloakForm(page);
+  await expect(page.locator("#firstName")).toBeHidden();
 }
 
 /**
- * Enterprise view uses the Proposition-level target; the Ecosystem Partner view (selected by the
- * Enterprise, or the partner's own session) uses the partner target configured on the Proposition.
+ * Partner sells one unit to the Customer's email. The sale creates the Customer (the orchestrator has Create Customer on)
+ * and queues the invitation, which the backend delivers through Keycloak's verification email.
  */
-async function verifyDashboards(journey: Journey, enterprise: Session, partner: Session) {
-  const { records, request } = journey;
-  const period = currentQuarter();
-  const revenue = Number(records.invoiceAmount);
-  const query = (tenantIds: string[]) => new URLSearchParams({ tenantIds: tenantIds.join(","),
-    propositionId: records.propositionId, currency: records.currency, year: String(period.year),
-    period: "QUARTERLY", quarter: String(period.quarter) });
-  const summary = async (token: string, tenantIds: string[]) =>
-    (await api(request, token, "dashboard/summary?" + query(tenantIds))).metrics;
-
-  await test.step("09 · Verify Dashboard as Enterprise (Proposition target)", async () => {
-    await expect.poll(async () => Number((await summary(enterprise.accessToken, [enterprise.tenantId])).totalSalesVolume.actual),
-      { timeout: 90_000, intervals: [1000, 3000] }).toBe(1);
-    const own = await summary(enterprise.accessToken, [enterprise.tenantId]);
-    expect(Number(own.revenue.actual)).toBe(revenue);
-    expect(Number(own.revenue.expected)).toBe(TARGETS.propositionRevenue);
-    expect(own.revenue.expectedStatus).toBe("CONFIGURED");
-    expect(Number(own.revenue.variance)).toBe(revenue - TARGETS.propositionRevenue);
-
-    const page = journey.enterprisePage;
-    await openDashboard(page, enterprise.url);
-    await filterDashboard(page, records, period);
-    await expectKpi(page, "revenue", revenue, TARGETS.propositionRevenue, records.currency);
-    await expectKpi(page, "totalSalesVolume", 1, null, "PLAN");
-
-    // Same Enterprise session, partner tenant selected: the partner's own target applies.
-    const partnerOnly = await summary(enterprise.accessToken, [partner.tenantId]);
-    expect(Number(partnerOnly.revenue.expected)).toBe(TARGETS.partnerRevenue);
-    await selectDashboardTenants(page, [`${partner.name} - ecosystem partner`], [`${enterprise.name} - enterprise`]);
-    await filterDashboard(page, records, period); // Changing tenants clears the Proposition filter.
-    await expectKpi(page, "revenue", revenue, TARGETS.partnerRevenue, records.currency);
-  });
-
-  await test.step("10 · Verify Dashboard as Ecosystem Partner (partner target)", async () => {
-    const own = await summary(partner.accessToken, [partner.tenantId]);
-    expect(Number(own.totalSalesVolume.actual)).toBe(1);
-    expect(Number(own.revenue.actual)).toBe(revenue);
-    expect(Number(own.revenue.expected)).toBe(TARGETS.partnerRevenue);
-    expect(Number(own.revenue.achievementPercent)).toBeCloseTo(revenue * 100 / TARGETS.partnerRevenue, 2);
-
-    const page = journey.partnerPage;
-    await openDashboard(page, partner.url);
-    await filterDashboard(page, records, period);
-    await expectKpi(page, "revenue", revenue, TARGETS.partnerRevenue, records.currency);
-    records.dashboardValidationResult = "PASS";
+async function sellToCustomer(journey: Journey, partner: Session, customer: Customer) {
+  await test.step("08 · Partner submits a sale with the Customer's email (creates the Customer)", async () => {
+    const { records, request } = journey;
+    const body = await api(request, partner.accessToken, "sales/transactions", "POST", 200, { transaction: { invoices: [{
+      invoiceHolder: { email: customer.email, firstName: "E2E", lastName: "Customer" },
+      items: [{ planId: records.planId, quantity: 1 }],
+    }] } });
+    expect(body.transaction.invoices[0], JSON.stringify(body.transaction.invoices[0].error)).toMatchObject({ result: "ACCEPTED" });
   });
 }
 
-async function openDashboard(page: Page, url: string) {
-  await page.goto(new URL("/manager", url).href);
-  await expect(page.getByRole("heading", { name: "Business Dashboard", exact: true })).toBeVisible();
-  await expect(page.locator(".dashboard-tenant-picker")).toBeVisible();
+/** Once the Customer has logged in, the invoice of the sale is in their Purchase History. */
+async function verifyInvoiceLinked(journey: Journey, customer: Customer) {
+  await test.step("10 · The invoice of the sale is linked to the Customer", async () => {
+    const { records, request } = journey;
+    const invoices = async () => (await api(request, customer.accessToken!, "customers/me/invoices?page=0&size=20")).content;
+    await expect.poll(async () => (await invoices()).length, { message: "invoice linked to the Customer", timeout: 60_000 }).toBe(1);
+    records.invoiceId = (await invoices())[0].id;
+  });
 }
 
-/** Proposition, Year, Period type and Quarter are fe-core CoreSelects; the currency is locked to the viewer tenant's. */
-async function filterDashboard(page: Page, records: Record<string, string>, period: { year: number; quarter: number }) {
-  const filters = page.locator(".business-filters");
-  const choose = async (label: string, option: string) => {
-    await filters.getByLabel(label, { exact: true }).first().click();
-    const panel = page.locator(".fe-select__panel");
-    await expect(panel).toBeVisible();
-    await panel.getByRole("option", { name: option, exact: true }).click();
-    await expect(panel).toBeHidden();
-  };
-  await choose("Proposition", records.runId); // The Proposition is named after the run ID.
-  await expect(filters.getByLabel(/^Currency/)).toHaveValue(records.currency);
-  await choose("Year", String(period.year));
-  await choose("Period type", "Quarterly");
-  await choose("Quarter", String(period.quarter));
+/** Customer opens the invoice from Purchase History and files a service complaint about it. */
+async function fileComplaint(journey: Journey, customer: Customer) {
+  await test.step("11 · Customer views the invoice", async () => {
+    const page = journey.customerPage;
+    await page.goto(customer.portalUrl);
+    await click(page, journey.records.invoiceId);
+    await expect(page.getByRole("heading", { name: "Invoice " + journey.records.invoiceId })).toBeVisible();
+    await expect(page.locator("main").getByText(journey.runId).first()).toBeVisible(); // The product on the invoice.
+  });
+
+  await test.step("12 · Customer files a complaint about the invoice", async () => {
+    const page = journey.customerPage;
+    await click(page, "File a complaint");
+    await page.getByLabel(/^Subject/).fill(journey.runId + " complaint");
+    await page.getByLabel(/^Description/).fill("The order arrived damaged.");
+    const complaint = await clickAndWait(page, "Submit complaint", "POST", /\/customers\/me\/complaints$/, 201);
+    expect(complaint).toMatchObject({ complaintType: "TENANT", invoiceId: journey.records.invoiceId });
+    journey.records.complaintId = complaint.id;
+  });
 }
 
-/** The tenant picker is a CoreMultiSelect: a trigger button, then a panel of checkboxes; closed with Escape. */
-async function selectDashboardTenants(page: Page, check: string[], uncheck: string[]) {
-  const panel = page.locator(".fe-multiselect__panel");
-  await page.locator(".dashboard-tenant-picker").getByRole("button").first().click();
-  await expect(panel).toBeVisible();
-  for (const name of check) await panel.getByRole("checkbox", { name, exact: true }).check();
-  for (const name of uncheck) await panel.getByRole("checkbox", { name, exact: true }).uncheck();
-  await page.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
+/** Partner Admin sees the notification on the Home page, then accepts, answers and resolves the complaint. */
+async function handleComplaint(journey: Journey, partner: Session) {
+  const { records, request, partnerPage: page } = journey;
+
+  await test.step("13 · Partner Admin sees the notification on the Home page", async () => {
+    await expect.poll(async () => (await api(request, partner.accessToken, "notifications?page=0&size=20")).content
+      .some((n: { type: string }) => n.type === "COMPLAINT_CREATED"), { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
+    await page.goto(new URL("/", partner.url).href);
+    await expect(page.locator(".eco-home__notifications .eco-notification-item")
+      .filter({ hasText: "COMPLAINT_CREATED" }).first()).toBeVisible();
+  });
+
+  await test.step("14 · Partner Admin accepts, answers and resolves the complaint", async () => {
+    await page.goto(new URL("/complaints?complaintId=" + records.complaintId, partner.url).href);
+    await expect(page.getByRole("heading", { name: records.runId + " complaint" })).toBeVisible();
+    const note = page.getByLabel(/^Response \/ outcome/);
+    const act = async (button: string, action: string, text: string) => {
+      await note.fill(text);
+      await clickAndWait(page, button, "POST", new RegExp(`/complaints/${records.complaintId}/${action}$`));
+    };
+    await act("Accept", "accept", "We are looking into it.");
+    // The form is rebuilt for the new revision: wait for it to come back empty before typing again.
+    await expect(page.getByRole("button", { name: "Accept", exact: true })).toBeHidden();
+    await expect(note).toHaveValue("");
+    await act("Send response", "respond", "We will send a replacement.");
+    await expect(note).toHaveValue("");
+    await act("Resolve complaint", "transition", "Replacement delivered.");
+    await expect(page.getByText("This complaint is resolved.")).toBeVisible();
+  });
 }
 
-async function expectKpi(page: Page, kpi: string, actual: number, expected: number | null, unit: string) {
-  const card = page.getByTestId("kpi-" + kpi);
-  await expect(card.locator("strong")).toHaveText(dashboardValue(actual, unit), { timeout: 120_000 });
-  await expect(card).toContainText("Expected: " + (expected == null ? "Expected values are not configured" : dashboardValue(expected, unit)));
-}
+/** The Customer sees the new status, the answers and the unread update badge. */
+async function verifyCustomerSeesResolution(journey: Journey, customer: Customer) {
+  await test.step("15 · Customer sees the resolution and the update notification", async () => {
+    const page = journey.customerPage;
+    await page.goto(new URL("/customer/complaints?complaintId=" + journey.records.complaintId, customer.portalUrl).href);
+    await expect(page.locator(".complaint-detail__header .eco-status")).toHaveText("Resolved");
+    const history = page.getByRole("region", { name: "Activity history" });
+    await expect(history).toContainText("We will send a replacement.");
+    await expect(history).toContainText("Replacement delivered.");
 
-/** Mirrors formatDashboardValue in EcoFood-FE businessDashboard.js. */
-function dashboardValue(value: number, unit: string) {
-  const options: Intl.NumberFormatOptions = unit === "PLAN" ? { maximumFractionDigits: 4 } : { style: "currency", currency: unit };
-  return new Intl.NumberFormat("vi-VN", options).format(value);
+    await page.getByRole("button", { name: /^Complaint updates, \d+ unread/ }).click();
+    await expect(page.getByRole("link").filter({ hasText: journey.runId + " complaint" }).first()).toBeVisible();
+  });
 }
 
 function loginEcoAdmin(page: Page) {
@@ -569,7 +630,7 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const RUN_REFERENCES: Record<string, string[]> = {
   tenant: ["_id", "party_to_party_relation.to_party_identifier"],
   enterprise: ["_id"],
-  app_user: ["party_to_party_relation.to_party_identifier"],
+  app_user: ["_id", "party_to_party_relation.to_party_identifier"],
   user_role: ["user_identifier", "tenant_identifier"],
   user_group_entity: ["user_identifier"],
   group: ["_id", "party_to_party_relation.to_party_identifier"],
@@ -589,7 +650,7 @@ const RUN_REFERENCES: Record<string, string[]> = {
   actual_metrics: ["tenantId", "propositionId"],
   notification: ["tenantId", "recipientUserId", "submissionId"],
   notification_read: ["tenantId", "userId", "notificationId"],
-  complaint: ["tenantId", "invoiceId"],
+  complaint: ["tenantId", "invoiceId", "customerId"],
   file: ["tenant_id"],
   audit_events: ["tenantId"],
 };
@@ -603,10 +664,13 @@ async function purgeRunData(runId: string, records: Record<string, string>) {
   const ids = new Set(Object.entries(records)
     .filter(([key, value]) => key !== "runId" && OBJECT_ID.test(value)).map(([, value]) => value.toLowerCase()));
   const deleted: Record<string, number> = {};
-  if (!ids.size && !REQUEST_IDS.size) return deleted;
   const client = await MongoClient.connect(env("E2E_MONGO_URI"));
   try {
     const db = client.db(env("E2E_MONGO_DATABASE"));
+    // The Customer lives under the shared customer tenant: found by its email, which starts with the run ID.
+    const customers = await db.collection("app_user").find({ email: new RegExp("^" + runId, "i") }).project({ _id: 1 }).limit(11).toArray();
+    if (customers.length > 10) throw new Error(`Cleanup refused: over 10 customer accounts match run ${runId}`);
+    customers.forEach(doc => ids.add(String(doc._id).toLowerCase()));
     for (let pass = 0, before = -1; pass < 8 && ids.size !== before; pass++) {
       before = ids.size;
       const values = [...ids].flatMap(id => [id, new ObjectId(id)]);
@@ -658,6 +722,28 @@ async function purgeRunRealms(request: APIRequestContext, runId: string, records
   return deleted;
 }
 
+/** Deletes the run's user from the shared customer realm; the realm itself stays. */
+async function purgeRunCustomer(request: APIRequestContext, runId: string, records: Record<string, string>) {
+  const realm = records.customerRealmName;
+  if (!realm) return {};
+  const keycloak = env("E2E_KEYCLOAK_URL");
+  const login = await request.post(new URL("/realms/master/protocol/openid-connect/token", keycloak).href, {
+    form: { grant_type: "password", client_id: "admin-cli",
+      username: env("E2E_KEYCLOAK_ADMIN_USERNAME"), password: env("E2E_KEYCLOAK_ADMIN_PASSWORD") },
+  });
+  expect(login.status(), "Keycloak admin login (realm master, admin-cli)").toBe(200);
+  const headers = { Authorization: `Bearer ${(await login.json()).access_token}` };
+  const users = new URL(`/admin/realms/${encodeURIComponent(realm)}/users`, keycloak).href;
+  const found: { id: string; username?: string }[] = await (await request.get(users, { headers, params: { search: runId, max: 11 } })).json();
+  const owned = found.filter(user => String(user.username ?? "").toLowerCase().startsWith(runId));
+  if (owned.length > 10) throw new Error(`Cleanup refused: over 10 users match run ${runId} in ${realm}`);
+  for (const user of owned) {
+    const response = await request.delete(`${users}/${encodeURIComponent(user.id)}`, { headers });
+    expect([204, 404], `DELETE Keycloak customer ${user.username}`).toContain(response.status());
+  }
+  return { ["keycloak customer " + realm]: owned.length };
+}
+
 /** X-Request-Id of every backend call this run makes; the backend stores it on each audit_events row. */
 const REQUEST_IDS = new Set<string>();
 
@@ -672,6 +758,7 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 function ownedByRun(collection: string, doc: Document, ids: Set<string>, runId: string) {
   if (collection === "tenant")
     return doc.partner_type?.partner_type_code !== "ECO" && String(doc.tenant_name ?? "").startsWith(runId);
+  if (collection === "app_user" && String(doc.email ?? "").toLowerCase().startsWith(runId)) return true;
   if (collection === "app_user")
     return (doc.party_to_party_relation ?? []).every((r: { to_party_identifier?: unknown }) =>
       r.to_party_identifier == null || ids.has(String(r.to_party_identifier)));

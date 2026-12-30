@@ -1,10 +1,10 @@
-# Flow 04 · Tenant onboarding, email verification and admin login
+# Flow 01 · Tenant onboarding, email verification and admin login
 
 - **Result:** PASSED
 - **Started:** 2026-12-30T08:21:39.544Z
 - **Duration:** 41.8s
 - **Tests:** 1 (passed 1, failed 0, flaky 0, skipped 0)
-- **Command:** `node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-04-tenant-admin.spec.ts --workers=1` with E2E_BUSINESS=1
+- **Command:** `node --env-file=.env ./node_modules/@playwright/test/cli.js test flow-01-tenant-admin.spec.ts --workers=1` with E2E_BUSINESS=1
 
 ## Environment
 
@@ -19,7 +19,7 @@
 - corefe: main @ e4f89e9
 - auto: main @ c5c3975 (+ uncommitted changes)
 
-## Flow 04 · Tenant onboarding, email verification and admin login
+## Flow 01 · Tenant onboarding, email verification and admin login
 
 Status: **passed** (39.5s)
 
