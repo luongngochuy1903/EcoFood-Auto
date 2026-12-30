@@ -1,12 +1,13 @@
 # EcoFood Automation Test
 
-Ba flow nghiệp vụ (flow 01–03). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa đủ helper nó cần, không import file nào khác. Khi sửa một helper dùng chung (login, onboard, `pick`...), sửa ở cả các file có helper đó. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
+Bốn flow nghiệp vụ (flow 01–04). Mỗi flow là một file độc lập trong `tests/e2e/`, chứa đủ helper nó cần, không import file nào khác. Khi sửa một helper dùng chung (login, onboard, `pick`...), sửa ở cả các file có helper đó. Mỗi flow chạy lại từ đầu với tenant mới. Session của ECO Admin, Enterprise và Partner nằm ở ba browser context riêng. Report đính kèm `run-resources` chứa các ID đã tạo.
 
 | Flow | Bước |
 |---|---|
 | 01 | Onboard Enterprise (ECO Admin) → Verify Email → Enterprise Admin Login → onboard Ecosystem Partner → Partner Admin Login |
 | 02 | Flow 01 → Create Product → Approve Product → Create Proposition → Create Plan (submit + approve) → Partner tạo Sale Orchestrator |
 | 03 | Flow 02 → Submit Transaction (200) → Data Access Rules → Verify Dashboard (Enterprise và Ecosystem Partner) |
+| 04 | Như flow 02 → Partner Submit Transaction với email mới (tự tạo Customer) → Customer kích hoạt và đăng nhập → Customer xem hóa đơn, gửi khiếu nại → Partner xử lý → Customer nhận kết quả |
 
 Chi tiết theo source hiện tại:
 
@@ -77,7 +78,7 @@ Dọn dữ liệu (`contract-teardown`, cần `E2E_ENV_MODE=existing`, `E2E_MONG
 - các dòng `audit_events` có `X-Request-Id` của run;
 - realm Keycloak của run.
 
-Logic giống flow 01–03: chỉ xóa tenant/realm đặt tên theo run ID.
+Logic giống flow 01–04: chỉ xóa tenant/realm đặt tên theo run ID.
 
 Lưu ý:
 

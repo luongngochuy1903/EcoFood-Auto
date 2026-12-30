@@ -3,77 +3,77 @@
     "title": "Flow 03 · Sale transaction, data access rules and Business Dashboard",
     "status": "expected",
     "outcome": "passed",
-    "duration": 91925,
-    "startTime": "2026-12-30T05:00:38.508Z",
+    "duration": 78423,
+    "startTime": "2026-12-30T06:42:51.504Z",
     "steps": [
       {
         "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
-        "duration": 19111
+        "duration": 15897
       },
       {
         "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
-        "duration": 14426
+        "duration": 10604
       },
       {
         "title": "02 · Create Product and submit it for review",
-        "duration": 2683
+        "duration": 2200
       },
       {
         "title": "03 · Approve Product",
-        "duration": 3479
+        "duration": 2957
       },
       {
         "title": "04 · Create Proposition with general and partner revenue targets",
-        "duration": 3157
+        "duration": 2637
       },
       {
         "title": "05 · Create Plan, submit and approve it",
-        "duration": 12916
+        "duration": 11231
       },
       {
         "title": "06 · Partner creates the Sale Orchestrator",
-        "duration": 2895
+        "duration": 2429
       },
       {
         "title": "07 · Submit Transaction (200)",
-        "duration": 1648
+        "duration": 1670
       },
       {
         "title": "08 · Data Access Rules for the Business Dashboard",
-        "duration": 5933
+        "duration": 5651
       },
       {
         "title": "09 · Verify Dashboard as Enterprise (Proposition target)",
-        "duration": 14069
+        "duration": 13193
       },
       {
         "title": "10 · Verify Dashboard as Ecosystem Partner (partner target)",
-        "duration": 6006
+        "duration": 5184
       }
     ],
     "errors": [],
     "resources": {
-      "runId": "e2e9497437a",
-      "enterpriseTenantId": "6b348ffeea586a13346c4db7",
-      "enterpriseDomain": "http://e2e9497437a.localhost:5173",
-      "enterpriseAdminEmail": "cd86a2b013484ee6a9cbe54d06dfd8a7@mailto.plus",
-      "enterpriseRealm": "e2e9497437a-6b348ffe",
-      "enterpriseId": "6b349000ea586a13346c4db8",
-      "partnerId": "6b34900eea586a13346c4dbc",
-      "partnerDomain": "http://e2e9497437a.localhost:5173/e2e9497437ap",
-      "partnerAdminEmail": "4725ee2e9c84402bba7fcec04a720d57@mailto.plus",
-      "partnerRealm": "e2e9497437a-6b348ffe",
-      "productId": "6b34901aea586a13346c4dc0",
+      "runId": "e2e0dceb232",
+      "enterpriseTenantId": "6b34a7f2ea586a13346c61ce",
+      "enterpriseDomain": "http://e2e0dceb232.localhost:5173",
+      "enterpriseAdminEmail": "f22d60b5165040e2819e871ae4b52354@mailto.plus",
+      "enterpriseRealm": "e2e0dceb232-6b34a7f2",
+      "enterpriseId": "6b34a7f4ea586a13346c61cf",
+      "partnerId": "6b34a7ffea586a13346c61d3",
+      "partnerDomain": "http://e2e0dceb232.localhost:5173/e2e0dceb232p",
+      "partnerAdminEmail": "7bd3caba18f341ef940d002c0f1ba331@mailto.plus",
+      "partnerRealm": "e2e0dceb232-6b34a7f2",
+      "productId": "6b34a808ea586a13346c61d7",
       "productVersion": "1",
-      "propositionId": "6b349021ea586a13346c4dd0",
+      "propositionId": "6b34a80dea586a13346c61e7",
       "currency": "VND",
-      "planId": "6b349025ea586a13346c4dd2",
+      "planId": "6b34a811ea586a13346c61e9",
       "planCurrency": "VND",
-      "saleOrchestratorId": "6b349031ea586a13346c4ddd",
-      "transactionId": "6b349033ea586a13346c4ddf",
+      "saleOrchestratorId": "6b34a81bea586a13346c61f4",
+      "transactionId": "6b34a81dea586a13346c61f6",
       "invoiceAmount": "100",
-      "dataAccessRule-6b348ffeea586a13346c4db7": "6b349036ea586a13346c4de1",
-      "dataAccessRule-6b34900eea586a13346c4dbc": "6b349039ea586a13346c4de5",
+      "dataAccessRule-6b34a7f2ea586a13346c61ce": "6b34a820ea586a13346c61f8",
+      "dataAccessRule-6b34a7ffea586a13346c61d3": "6b34a823ea586a13346c61fc",
       "dashboardValidationResult": "PASS"
     },
     "cleanup": {
@@ -99,7 +99,7 @@
         "product_overview_attribute": 4
       },
       "keycloak": {
-        "keycloak realm e2e9497437a-6b348ffe": 1
+        "keycloak realm e2e0dceb232-6b34a7f2": 1
       }
     }
   },
@@ -107,30 +107,30 @@
     "title": "Flow 01 · Tenant onboarding, email verification and admin login",
     "status": "expected",
     "outcome": "passed",
-    "duration": 36242,
-    "startTime": "2026-12-30T04:58:45.961Z",
+    "duration": 38400,
+    "startTime": "2026-12-30T06:41:12.699Z",
     "steps": [
       {
         "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
-        "duration": 17258
+        "duration": 21349
       },
       {
         "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
-        "duration": 15728
+        "duration": 13605
       }
     ],
     "errors": [],
     "resources": {
-      "runId": "e2eb4ec4cae",
-      "enterpriseTenantId": "6b348f8bea586a13346c4d86",
-      "enterpriseDomain": "http://e2eb4ec4cae.localhost:5173",
-      "enterpriseAdminEmail": "07951889bd4a4cd2a2bd473d33e9e99e@mailto.plus",
-      "enterpriseRealm": "e2eb4ec4cae-6b348f8b",
-      "enterpriseId": "6b348f8dea586a13346c4d87",
-      "partnerId": "6b348f9bea586a13346c4d8b",
-      "partnerDomain": "http://e2eb4ec4cae.localhost:5173/e2eb4ec4caep",
-      "partnerAdminEmail": "f53c9db89a0940ecb7e208be1389f606@mailto.plus",
-      "partnerRealm": "e2eb4ec4cae-6b348f8b"
+      "runId": "e2e328c31e6",
+      "enterpriseTenantId": "6b34a792ea586a13346c619d",
+      "enterpriseDomain": "http://e2e328c31e6.localhost:5173",
+      "enterpriseAdminEmail": "09186bc5c59f476b8eba5b4ff6db571b@mailto.plus",
+      "enterpriseRealm": "e2e328c31e6-6b34a792",
+      "enterpriseId": "6b34a794ea586a13346c619e",
+      "partnerId": "6b34a7a1ea586a13346c61a2",
+      "partnerDomain": "http://e2e328c31e6.localhost:5173/e2e328c31e6p",
+      "partnerAdminEmail": "ca3a8405d70b461bb87094c14ccff465@mailto.plus",
+      "partnerRealm": "e2e328c31e6-6b34a792"
     },
     "cleanup": {
       "mongo": {
@@ -141,7 +141,7 @@
         "audit_events": 2
       },
       "keycloak": {
-        "keycloak realm e2eb4ec4cae-6b348f8b": 1
+        "keycloak realm e2e328c31e6-6b34a792": 1
       }
     }
   },
@@ -149,57 +149,57 @@
     "title": "Flow 02 · Product, Proposition, Plan and Sale Orchestrator",
     "status": "expected",
     "outcome": "passed",
-    "duration": 65463,
-    "startTime": "2026-12-30T04:59:27.526Z",
+    "duration": 53895,
+    "startTime": "2026-12-30T06:41:54.274Z",
     "steps": [
       {
         "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
-        "duration": 19719
+        "duration": 15246
       },
       {
         "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
-        "duration": 15270
+        "duration": 12361
       },
       {
         "title": "02 · Create Product and submit it for review",
-        "duration": 2664
+        "duration": 2187
       },
       {
         "title": "03 · Approve Product",
-        "duration": 3545
+        "duration": 2941
       },
       {
         "title": "04 · Create Proposition with general and partner revenue targets",
-        "duration": 3096
+        "duration": 2725
       },
       {
         "title": "05 · Create Plan, submit and approve it",
-        "duration": 13187
+        "duration": 11537
       },
       {
         "title": "06 · Partner creates the Sale Orchestrator",
-        "duration": 3443
+        "duration": 2450
       }
     ],
     "errors": [],
     "resources": {
-      "runId": "e2e6edfc8a5",
-      "enterpriseTenantId": "6b348fb6ea586a13346c4d8f",
-      "enterpriseDomain": "http://e2e6edfc8a5.localhost:5173",
-      "enterpriseAdminEmail": "329a6cd7925848bdab5dbe86eb466371@mailto.plus",
-      "enterpriseRealm": "e2e6edfc8a5-6b348fb6",
-      "enterpriseId": "6b348fb8ea586a13346c4d90",
-      "partnerId": "6b348fc8ea586a13346c4d94",
-      "partnerDomain": "http://e2e6edfc8a5.localhost:5173/e2e6edfc8a5p",
-      "partnerAdminEmail": "99aae5cfe5de4bfab94e95684d22daab@mailto.plus",
-      "partnerRealm": "e2e6edfc8a5-6b348fb6",
-      "productId": "6b348fd5ea586a13346c4d98",
+      "runId": "e2e9b6331e9",
+      "enterpriseTenantId": "6b34a7b8ea586a13346c61a6",
+      "enterpriseDomain": "http://e2e9b6331e9.localhost:5173",
+      "enterpriseAdminEmail": "da49814414234d44b1c7a74de16e57eb@mailto.plus",
+      "enterpriseRealm": "e2e9b6331e9-6b34a7b8",
+      "enterpriseId": "6b34a7baea586a13346c61a7",
+      "partnerId": "6b34a7c5ea586a13346c61ab",
+      "partnerDomain": "http://e2e9b6331e9.localhost:5173/e2e9b6331e9p",
+      "partnerAdminEmail": "2de78c1ee1614f93aca37df306b78faf@mailto.plus",
+      "partnerRealm": "e2e9b6331e9-6b34a7b8",
+      "productId": "6b34a7d0ea586a13346c61af",
       "productVersion": "1",
-      "propositionId": "6b348fdbea586a13346c4da8",
+      "propositionId": "6b34a7d5ea586a13346c61bf",
       "currency": "VND",
-      "planId": "6b348fe0ea586a13346c4daa",
+      "planId": "6b34a7d9ea586a13346c61c1",
       "planCurrency": "VND",
-      "saleOrchestratorId": "6b348fecea586a13346c4db5"
+      "saleOrchestratorId": "6b34a7e4ea586a13346c61cc"
     },
     "cleanup": {
       "mongo": {
@@ -218,7 +218,124 @@
         "product_overview_attribute": 4
       },
       "keycloak": {
-        "keycloak realm e2e6edfc8a5-6b348fb6": 1
+        "keycloak realm e2e9b6331e9-6b34a7b8": 1
+      }
+    }
+  },
+  "flow-04-customer.spec.ts": {
+    "title": "Flow 04 · Customer registration, purchase and complaint",
+    "status": "expected",
+    "outcome": "passed",
+    "duration": 89243,
+    "startTime": "2026-12-30T06:44:12.942Z",
+    "steps": [
+      {
+        "title": "01 · Onboard Enterprise → Verify Email → Admin Login",
+        "duration": 15079
+      },
+      {
+        "title": "01b · Onboard Ecosystem Partner → Verify Email → Partner Admin Login",
+        "duration": 13359
+      },
+      {
+        "title": "02 · Create Product and submit it for review",
+        "duration": 1990
+      },
+      {
+        "title": "03 · Approve Product",
+        "duration": 2788
+      },
+      {
+        "title": "04 · Create Proposition with general and partner revenue targets",
+        "duration": 2600
+      },
+      {
+        "title": "05 · Create Plan, submit and approve it",
+        "duration": 11108
+      },
+      {
+        "title": "06 · Partner creates the Sale Orchestrator",
+        "duration": 2576
+      },
+      {
+        "title": "07 · Partner submits a sale, which creates the Customer",
+        "duration": 1902
+      },
+      {
+        "title": "08 · Customer verifies the email, sets a password and logs in",
+        "duration": 17828
+      },
+      {
+        "title": "09 · Customer views the invoice",
+        "duration": 2629
+      },
+      {
+        "title": "10 · Customer files a complaint about the invoice",
+        "duration": 500
+      },
+      {
+        "title": "11 · Partner Admin sees the notification on the Home page",
+        "duration": 3983
+      },
+      {
+        "title": "12 · Partner Admin accepts, answers and resolves the complaint",
+        "duration": 5810
+      },
+      {
+        "title": "13 · Customer sees the resolution and the update notification",
+        "duration": 2069
+      }
+    ],
+    "errors": [],
+    "resources": {
+      "runId": "e2e81a623c9",
+      "enterpriseTenantId": "6b34a843ea586a13346c6200",
+      "enterpriseDomain": "http://e2e81a623c9.localhost:5173",
+      "enterpriseAdminEmail": "b5141143d56e41f18f4774ab7f78487d@mailto.plus",
+      "enterpriseRealm": "e2e81a623c9-6b34a843",
+      "enterpriseId": "6b34a844ea586a13346c6201",
+      "partnerId": "6b34a84fea586a13346c6205",
+      "partnerDomain": "http://e2e81a623c9.localhost:5173/e2e81a623c9p",
+      "partnerAdminEmail": "7d248a072d0b4d5193cfe4e19940c89e@mailto.plus",
+      "partnerRealm": "e2e81a623c9-6b34a843",
+      "productId": "6b34a85bea586a13346c6209",
+      "productVersion": "1",
+      "propositionId": "6b34a860ea586a13346c6219",
+      "currency": "VND",
+      "planId": "6b34a865ea586a13346c621b",
+      "planCurrency": "VND",
+      "saleOrchestratorId": "6b34a86eea586a13346c6226",
+      "customerRealmName": "customer-portal-6b1d2100",
+      "customerEmail": "e2e81a623c9c517e2bc8@mailto.plus",
+      "customerUserId": "d84482b6d237e603fea2f14d",
+      "invoiceId": "6b34a870ea586a13346c6228",
+      "complaintId": "9ab86292c2ed4a4b6b8de33bb0255bcc9dc3ac3799ecd11e7458a71737e66e4d"
+    },
+    "cleanup": {
+      "mongo": {
+        "tenant": 2,
+        "enterprise": 1,
+        "app_user": 3,
+        "user_role": 3,
+        "product": 1,
+        "product_process": 2,
+        "product_audit": 3,
+        "proposition": 1,
+        "orchestrator": 1,
+        "invoice": 1,
+        "submission": 5,
+        "notification": 6,
+        "complaint": 1,
+        "audit_events": 15,
+        "product_costing_attribute": 1,
+        "product_definition_attribute": 4,
+        "product_overview_attribute": 4
+      },
+      "keycloak": {
+        "keycloak realm e2e81a623c9-6b34a843": 1
+      },
+      "customer": {
+        "keycloak customer customer-portal-6b1d2100": 1
       }
     }
   }

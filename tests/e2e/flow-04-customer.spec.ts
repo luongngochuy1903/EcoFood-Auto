@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { MongoClient, ObjectId, type Document } from "mongodb";
-import { expect, test as base, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 /**
- * Flow 07 · Customer journey: a distribution partner registers a Customer, the Customer activates the account and
- * logs in, buys, files a complaint; the partner resolves it and the Customer sees the answer.
- * Steps 01-06 prepare the Enterprise, partner and sellable Plan (as in Flow 06, with Create Customer switched on).
+ * Flow 04 · Customer journey: a distribution partner sells to a new email, which creates the Customer; the Customer
+ * activates the account, logs in, files a complaint; the partner resolves it and the Customer sees the answer.
+ * Steps 01-06 prepare the Enterprise, partner and sellable Plan (as in Flow 03, with Create Customer switched on).
  * Self-contained: every helper this flow needs lives in this file.
  */
 
@@ -49,6 +49,7 @@ const test = base.extend<{ journey: Journey }>({
     const enterprisePage = await enterpriseContext.newPage();
     const partnerPage = await partnerContext.newPage();
     const customerContext = await browser.newContext();
+    await serveCustomerPortal(customerContext);
     const customerPage = await customerContext.newPage();
     // A frontend compiled against another backend must never submit data there.
     for (const context of [page.context(), enterpriseContext, partnerContext, customerContext]) {
@@ -95,13 +96,12 @@ const test = base.extend<{ journey: Journey }>({
 test.describe.configure({ retries: 0 });
 test.skip(process.env.E2E_BUSINESS !== "1", "Business test environment required (E2E_BUSINESS=1)");
 
-test("Flow 07 · Customer registration, purchase and complaint", async ({ journey }) => {
+test("Flow 04 · Customer registration, purchase and complaint", async ({ journey }) => {
   const enterprise = await onboardEnterprise(journey);
   const partner = await onboardPartner(journey, enterprise);
   await createCatalog(journey, enterprise, partner);
-  const customer = await registerCustomer(journey, partner);
+  const customer = await sellToNewCustomer(journey, partner);
   await activateAndLoginCustomer(journey, customer);
-  await sellToCustomer(journey, partner, customer);
   await fileComplaint(journey, customer);
   await handleComplaint(journey, partner);
   await verifyCustomerSeesResolution(journey, customer);
@@ -209,7 +209,8 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
     await page.getByLabel(/^Source product version/).click(); // The picker button is named by its enclosing <label>.
     await page.getByRole("option", { name: new RegExp(`^v${records.productVersion} ·`) }).click();
     await page.getByLabel(/^Plan name/).fill(journey.runId);
-    await pick(page, /^Country of Sale/, "Vietnam (VN)");
+    // Plans tick Sub-Tenants (checkbox "<name> (<country>)") instead of a Country of Sale.
+    await page.locator("fieldset.prop-tenant-picker").getByRole("checkbox", { name: new RegExp("^" + escape(partner.name) + " \\(") }).check();
     await click(page, "Next");
     await click(page, "Skip ingredients");
     await click(page, "Skip recipe");
@@ -256,9 +257,12 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
   });
 }
 
-/** The distribution partner's system registers the buyer by email; there is no screen for this call. */
-async function registerCustomer(journey: Journey, partner: Session): Promise<Customer> {
-  return test.step("07 · Partner registers the Customer by email", async () => {
+/**
+ * The partner's system submits a sale for an email EcoFood does not know yet (there is no screen for this call).
+ * With "Create Customer" on, the backend creates the Customer, links the invoice and emails an invitation.
+ */
+async function sellToNewCustomer(journey: Journey, partner: Session): Promise<Customer> {
+  return test.step("07 · Partner submits a sale, which creates the Customer", async () => {
     const { records, request, runId } = journey;
     // The email starts with the run ID: that is how cleanup recognises this account in the shared customer tenant.
     const email = `${runId}c${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase();
@@ -272,10 +276,40 @@ async function registerCustomer(journey: Journey, partner: Session): Promise<Cus
     const { realm } = await publicApi("config?tenantId=" + tenantId);
     // Recorded before the account exists, so that cleanup finds it even if the next call half-succeeds.
     Object.assign(records, { customerRealmName: realm, customerEmail: email });
-    const issued = await api(request, partner.accessToken, "external/customer", "POST", 200, { email });
-    expect(issued.email).toBe(email);
-    expect(issued.qrPngBase64).toBeTruthy();
-    return { email, realm, tenantId, portalUrl: issued.loginUrl };
+    const body = await api(request, partner.accessToken, "sales/transactions", "POST", 200, { transaction: { invoices: [{
+      invoiceHolder: { email, firstName: "E2E", lastName: "Customer" },
+      items: [{ planId: records.planId, quantity: 1 }],
+    }] } });
+    expect(body.transaction.invoices[0], JSON.stringify(body.transaction.invoices[0].error)).toMatchObject({ result: "ACCEPTED" });
+    return { email, realm, tenantId, portalUrl: CUSTOMER_PORTAL + "/customer" };
+  });
+}
+
+/**
+ * Keycloak only lets Customers sign in from the public portal address. When the tests run against a local frontend,
+ * that address is answered by the local frontend, so the code under test is still the local one.
+ */
+const CUSTOMER_PORTAL = new URL(process.env.E2E_CUSTOMER_PORTAL_URL || "https://customerportal.ecofood.dpdns.org").origin;
+
+async function serveCustomerPortal(context: BrowserContext) {
+  const frontend = new URL(env("E2E_ADMIN_URL"));
+  if (!/^(localhost|127\.0\.0\.1)$/.test(frontend.hostname)) return;
+  // The browser blocks a public address from calling the local backend unless this is granted.
+  await context.grantPermissions(["local-network-access"], { origin: CUSTOMER_PORTAL });
+  await context.route(url => url.origin === CUSTOMER_PORTAL, async route => {
+    const { pathname, search } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: frontend.origin + pathname + search }) });
+  });
+  // Playwright does not intercept redirected requests, so Keycloak's redirect back to the portal would open the
+  // deployed site. Turn that one redirect into a page navigation, which is intercepted.
+  const keycloak = new URL(env("E2E_KEYCLOAK_URL")).origin;
+  await context.route(url => url.origin === keycloak && url.pathname.includes("/login-actions/"), async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch({ maxRedirects: 0 });
+    const target = response.headers().location;
+    if (!target || new URL(target, keycloak).origin !== CUSTOMER_PORTAL) return route.fulfill({ response });
+    await route.fulfill({ status: 200, contentType: "text/html",
+      body: `<script>location.replace(${JSON.stringify(target).replace(/</g, "\\u003c")})</script>` });
   });
 }
 
@@ -319,6 +353,7 @@ async function setCustomerPassword(journey: Journey, customer: Customer) {
   const { request } = journey;
   const context = await journey.browser.newContext();
   try {
+    await serveCustomerPortal(context);
     const page = await context.newPage();
     const password = randomUUID() + "aB9!";
     const newPassword = page.locator("#password-new");
@@ -363,33 +398,20 @@ async function completeProfile(page: Page) {
   await expect(page.locator("#firstName")).toBeHidden();
 }
 
-/** Partner sells one unit to the Customer's email; the invoice is linked to the account. */
-async function sellToCustomer(journey: Journey, partner: Session, customer: Customer) {
-  await test.step("09 · Partner submits a sale with the Customer's email", async () => {
-    const { records, request } = journey;
-    const body = await api(request, partner.accessToken, "sales/transactions", "POST", 200, { transaction: { invoices: [{
-      invoiceHolder: { email: customer.email, firstName: "E2E", lastName: "Customer" },
-      items: [{ planId: records.planId, quantity: 1 }],
-    }] } });
-    expect(body.transaction.invoices[0], JSON.stringify(body.transaction.invoices[0].error)).toMatchObject({ result: "ACCEPTED" });
-
-    const invoices = async () => (await api(request, customer.accessToken!, "customers/me/invoices?page=0&size=20")).content;
-    await expect.poll(async () => (await invoices()).length, { message: "invoice linked to the Customer", timeout: 60_000 }).toBe(1);
-    records.invoiceId = (await invoices())[0].id;
-  });
-}
-
 /** Customer opens the invoice from Purchase History and files a service complaint about it. */
 async function fileComplaint(journey: Journey, customer: Customer) {
-  await test.step("10 · Customer views the invoice", async () => {
+  await test.step("09 · Customer views the invoice", async () => {
     const page = journey.customerPage;
+    const invoices = async () => (await api(journey.request, customer.accessToken!, "customers/me/invoices?page=0&size=20")).content;
+    await expect.poll(async () => (await invoices()).length, { message: "invoice linked to the Customer", timeout: 60_000 }).toBe(1);
+    journey.records.invoiceId = (await invoices())[0].id;
     await page.goto(customer.portalUrl);
     await click(page, journey.records.invoiceId);
     await expect(page.getByRole("heading", { name: "Invoice " + journey.records.invoiceId })).toBeVisible();
     await expect(page.locator("main").getByText(journey.runId).first()).toBeVisible(); // The product on the invoice.
   });
 
-  await test.step("11 · Customer files a complaint about the invoice", async () => {
+  await test.step("10 · Customer files a complaint about the invoice", async () => {
     const page = journey.customerPage;
     await click(page, "File a complaint");
     await page.getByLabel(/^Subject/).fill(journey.runId + " complaint");
@@ -404,7 +426,7 @@ async function fileComplaint(journey: Journey, customer: Customer) {
 async function handleComplaint(journey: Journey, partner: Session) {
   const { records, request, partnerPage: page } = journey;
 
-  await test.step("12 · Partner Admin sees the notification on the Home page", async () => {
+  await test.step("11 · Partner Admin sees the notification on the Home page", async () => {
     await expect.poll(async () => (await api(request, partner.accessToken, "notifications?page=0&size=20")).content
       .some((n: { type: string }) => n.type === "COMPLAINT_CREATED"), { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
     await page.goto(new URL("/", partner.url).href);
@@ -412,7 +434,7 @@ async function handleComplaint(journey: Journey, partner: Session) {
       .filter({ hasText: "COMPLAINT_CREATED" }).first()).toBeVisible();
   });
 
-  await test.step("13 · Partner Admin accepts, answers and resolves the complaint", async () => {
+  await test.step("12 · Partner Admin accepts, answers and resolves the complaint", async () => {
     await page.goto(new URL("/complaints?complaintId=" + records.complaintId, partner.url).href);
     await expect(page.getByRole("heading", { name: records.runId + " complaint" })).toBeVisible();
     const note = page.getByLabel(/^Response \/ outcome/);
@@ -433,7 +455,7 @@ async function handleComplaint(journey: Journey, partner: Session) {
 
 /** The Customer sees the new status, the answers and the unread update badge. */
 async function verifyCustomerSeesResolution(journey: Journey, customer: Customer) {
-  await test.step("14 · Customer sees the resolution and the update notification", async () => {
+  await test.step("13 · Customer sees the resolution and the update notification", async () => {
     const page = journey.customerPage;
     await page.goto(new URL("/customer/complaints?complaintId=" + journey.records.complaintId, customer.portalUrl).href);
     await expect(page.locator(".complaint-detail__header .eco-status")).toHaveText("Resolved");
@@ -553,7 +575,12 @@ async function actionLink(request: APIRequestContext, email: string, realm: stri
       expect(detail.status()).toBe(200);
       const body = await detail.json();
       for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
+        let link = new URL(raw.replace(/&amp;/g, "&"));
+        if (link.pathname.startsWith("/tr/cl/")) { // Brevo click tracking: read the real link without opening it.
+          const target = (await request.get(link.href, { maxRedirects: 0 })).headers().location;
+          if (!target) continue;
+          link = new URL(target, link);
+        }
         if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
           result = { id, url: link.href };
           return true;
