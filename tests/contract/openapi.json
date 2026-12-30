@@ -429,54 +429,6 @@
         }
       }
     },
-    "/api/v1/propositions/settings": {
-      "get": {
-        "tags": [
-          "proposition-controller"
-        ],
-        "operationId": "settings",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PropositionCurrencySettingsResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "proposition-controller"
-        ],
-        "operationId": "settings_1",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PropositionCurrencySettingsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PropositionCurrencySettingsResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/products/{id}": {
       "get": {
         "tags": [
@@ -1503,6 +1455,15 @@
             }
           },
           {
+            "name": "ownOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
             "name": "pageable",
             "in": "query",
             "required": true,
@@ -1925,36 +1886,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/FileUploadResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/external/customer": {
-      "post": {
-        "tags": [
-          "external-customer-controller"
-        ],
-        "operationId": "issue",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IssueRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Issued"
                 }
               }
             }
@@ -2838,6 +2769,26 @@
         }
       }
     },
+    "/api/v1/propositions/settings": {
+      "get": {
+        "tags": [
+          "proposition-controller"
+        ],
+        "operationId": "settings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropositionCurrencySettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/propositions/options": {
       "get": {
         "tags": [
@@ -3207,6 +3158,26 @@
         }
       }
     },
+    "/api/v1/external/customer": {
+      "get": {
+        "tags": [
+          "external-customer-controller"
+        ],
+        "operationId": "qr",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Qr"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/data-access-rules/users": {
       "get": {
         "tags": [
@@ -3348,7 +3319,7 @@
           {
             "name": "currency",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3466,7 +3437,7 @@
           {
             "name": "currency",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -3677,6 +3648,95 @@
         }
       }
     },
+    "/api/v1/dashboard/insights": {
+      "get": {
+        "tags": [
+          "dashboard-controller"
+        ],
+        "operationId": "insights",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "propositionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "QUARTERLY",
+              "enum": [
+                "MONTHLY",
+                "QUARTERLY",
+                "YEARLY"
+              ]
+            }
+          },
+          {
+            "name": "quarter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tenantIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Insights"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard/filters": {
       "get": {
         "tags": [
@@ -3723,7 +3783,7 @@
           {
             "name": "currency",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -5552,50 +5612,6 @@
           "sellingPrice"
         ]
       },
-      "PropositionCurrencySettingsRequest": {
-        "type": "object",
-        "properties": {
-          "expectedRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "availableCurrencies": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "minItems": 1
-          },
-          "defaultCurrency": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "availableCurrencies",
-          "defaultCurrency"
-        ]
-      },
-      "PropositionCurrencySettingsResponse": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "availableCurrencies": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "defaultCurrency": {
-            "type": "string"
-          }
-        }
-      },
       "ProductUpdateRequest": {
         "type": "object",
         "properties": {
@@ -6904,6 +6920,9 @@
       "NotificationView": {
         "type": "object",
         "properties": {
+          "subject": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -6916,9 +6935,6 @@
           "channel": {
             "type": "string"
           },
-          "subject": {
-            "type": "string"
-          },
           "status": {
             "type": "string"
           },
@@ -6928,22 +6944,25 @@
           "submissionId": {
             "type": "string"
           },
-          "recipientUserId": {
+          "sendTo": {
             "type": "string"
           },
-          "sendTo": {
+          "recipientUserId": {
             "type": "string"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
+          "sendFrom": {
+            "type": "string"
+          },
           "retryCount": {
             "type": "integer",
             "format": "int32"
           },
-          "sendFrom": {
-            "type": "string"
+          "deliveryUncertain": {
+            "type": "boolean"
           },
           "totalAttempts": {
             "type": "integer",
@@ -6952,32 +6971,21 @@
           "ruleId": {
             "type": "string"
           },
-          "deliveryUncertain": {
-            "type": "boolean"
-          },
-          "ruleRevision": {
-            "type": "integer",
-            "format": "int64"
+          "manualRetryAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "manualRetryBy": {
             "type": "string"
           },
-          "leaseUntil": {
+          "readAt": {
             "type": "string",
             "format": "date-time"
           },
           "complaintId": {
             "type": "string"
           },
-          "manualRetryAt": {
-            "type": "string",
-            "format": "date-time"
-          },
           "sentAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "readAt": {
             "type": "string",
             "format": "date-time"
           },
@@ -6985,8 +6993,16 @@
             "type": "string",
             "format": "date-time"
           },
+          "leaseUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
           "lastError": {
             "type": "string"
+          },
+          "ruleRevision": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7124,34 +7140,6 @@
             "type": "string"
           },
           "url": {
-            "type": "string"
-          }
-        }
-      },
-      "IssueRequest": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 320,
-            "minLength": 0
-          }
-        },
-        "required": [
-          "email"
-        ]
-      },
-      "Issued": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "loginUrl": {
-            "type": "string"
-          },
-          "qrPngBase64": {
             "type": "string"
           }
         }
@@ -7365,14 +7353,20 @@
       "ComplaintView": {
         "type": "object",
         "properties": {
+          "subject": {
+            "type": "string"
+          },
           "queue": {
             "$ref": "#/components/schemas/Queue"
           },
           "id": {
             "type": "string"
           },
-          "subject": {
-            "type": "string"
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplaintEvent"
+            }
           },
           "description": {
             "type": "string"
@@ -7387,16 +7381,15 @@
               "CLOSED"
             ]
           },
-          "events": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComplaintEvent"
-            }
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "tenantId": {
-            "type": "string"
-          },
-          "customerTenantId": {
             "type": "string"
           },
           "complaintType": {
@@ -7412,26 +7405,21 @@
           "assignedTo": {
             "type": "string"
           },
+          "invoiceId": {
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "invoiceId": {
-            "type": "string"
           },
           "revision": {
             "type": "integer",
             "format": "int64"
           },
+          "customerTenantId": {
+            "type": "string"
+          },
           "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "closedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "resolvedAt": {
             "type": "string",
             "format": "date-time"
           }
@@ -8083,19 +8071,19 @@
           "sort": {
             "$ref": "#/components/schemas/SortObject"
           },
-          "unpaged": {
-            "type": "boolean"
-          },
           "pageSize": {
             "type": "integer",
             "format": "int32"
           },
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32"
+          "unpaged": {
+            "type": "boolean"
           },
           "paged": {
             "type": "boolean"
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -8425,6 +8413,24 @@
           }
         }
       },
+      "PropositionCurrencySettingsResponse": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "availableCurrencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultCurrency": {
+            "type": "string"
+          }
+        }
+      },
       "PropositionOptionsResponse": {
         "type": "object",
         "properties": {
@@ -8652,6 +8658,17 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Qr": {
+        "type": "object",
+        "properties": {
+          "loginUrl": {
+            "type": "string"
+          },
+          "qrPngBase64": {
             "type": "string"
           }
         }
@@ -9007,6 +9024,164 @@
           },
           "amount": {
             "type": "number"
+          }
+        }
+      },
+      "CostBreakdown": {
+        "type": "object",
+        "properties": {
+          "ingredient": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "packaging": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "labor": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "operation": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "marketing": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "platform": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "Figures": {
+        "type": "object",
+        "properties": {
+          "revenue": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "cost": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "profit": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "marginPercent": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "invoices": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "averageInvoice": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "Insights": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "$ref": "#/components/schemas/Selection"
+          },
+          "current": {
+            "$ref": "#/components/schemas/Figures"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/Figures"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthFigures"
+            }
+          },
+          "costs": {
+            "$ref": "#/components/schemas/CostBreakdown"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ranking"
+            }
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ranking"
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MonthFigures": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "cost": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "profit": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
+      "Ranking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "profit": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "marginPercent": {
+            "type": "string",
+            "format": "decimal"
+          },
+          "invoices": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "imageUrl": {
+            "type": "string"
           }
         }
       },

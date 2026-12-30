@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { MongoClient, ObjectId, type Document } from "mongodb";
 import { expect, test as base, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { actionLink } from "./helpers/action-link";
 
 /**
  * Onboarding → Create Product → Approve Product → Create Proposition → Create Plan → Sale Orchestrator.
@@ -194,7 +195,8 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
     await page.getByLabel(/^Source product version/).click(); // The picker button is named by its enclosing <label>.
     await page.getByRole("option", { name: new RegExp(`^v${records.productVersion} ·`) }).click();
     await page.getByLabel(/^Plan name/).fill(journey.runId);
-    await pick(page, /^Country of Sale/, "Vietnam (VN)");
+    // The Plan is sold by the Sub-Tenants ticked for it (the partner shows as "name (country)").
+    await page.getByRole("checkbox", { name: new RegExp("^" + escape(partner.name) + " \\(") }).check();
     await click(page, "Next");
     await click(page, "Skip ingredients");
     await click(page, "Skip recipe");
@@ -327,34 +329,6 @@ async function setPassword(page: Page, request: APIRequestContext, tenant: Tenan
   return password;
 }
 
-async function actionLink(request: APIRequestContext, email: string, realm: string, previousId = "") {
-  const inbox = new URL("/api/mails", env("E2E_TEMPMAIL_URL"));
-  const idp = new URL(env("E2E_KEYCLOAK_URL"));
-  let result = { id: "", url: "" };
-  await expect.poll(async () => {
-    const search = await request.get(inbox.href, { params: { email } });
-    expect(search.status()).toBe(200);
-    const list = await search.json();
-    expect(list.result, "TempMail.Plus inbox read").toBe(true);
-    for (const message of list.mail_list) {
-      const id = String(message.mail_id);
-      if (id === previousId) continue;
-      const detail = await request.get(inbox.href + "/" + encodeURIComponent(id), { params: { email } });
-      expect(detail.status()).toBe(200);
-      const body = await detail.json();
-      for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
-        if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
-          result = { id, url: link.href };
-          return true;
-        }
-      }
-    }
-    return false;
-  }, { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
-  return result;
-}
-
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 /** Clicks a button and returns the JSON of the API call it triggers (method + URL pattern). */
@@ -441,22 +415,18 @@ const RUN_REFERENCES: Record<string, string[]> = {
   group_role: ["group_identifier"],
   product: ["_id", "enterprise_identifier"],
   product_process: ["product_identifier"],
+  product_version: ["product_identifier"],
   product_audit: ["product_identifier"],
   product_costing_attribute: ["productProcessId"],
   product_definition_attribute: ["productProcessId"],
   product_overview_attribute: ["productProcessId"],
   proposition: ["_id", "enterpriseId", "owningTenantId"],
-  proposition_currency_settings: ["enterpriseId", "enterprise_identifier"],
   orchestrator: ["_id", "tenantId", "propositionId"],
   invoice: ["_id", "tenantId", "distributionPartnerId"],
   submission: ["tenantId"],
   actual_metrics: ["tenantId", "propositionId"],
   notification: ["tenantId", "recipientUserId", "submissionId"],
   notification_read: ["tenantId", "userId", "notificationId"],
-  notification_rule: ["tenantId"],
-  receipt_access: ["tenantId", "invoiceId"],
-  customer_invoice_link: ["tenant_identifier", "invoice_identifier"],
-  service_feedback: ["tenant_identifier", "invoice_identifier"],
   complaint: ["tenantId", "invoiceId"],
   file: ["tenant_id"],
   audit_events: ["tenantId"],

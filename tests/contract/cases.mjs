@@ -161,7 +161,7 @@ let md = `# Contract test API backend — danh sách case
 
 > File sinh tự động bởi \`node tests/contract/cases.mjs\` từ kết quả chạy gần nhất (${new Date(report.stats?.startTime ?? Date.now()).toISOString().slice(0, 16).replace("T", " ")} UTC). Đừng sửa tay: sửa khai báo trong \`*.contract.spec.ts\` rồi chạy lại.
 
-Contract = tài liệu OpenAPI của backend (\`tests/contract/openapi.json\`). Phạm vi: các API backend mà FE gọi, cộng \`POST /api/v1/sales/transactions\` và \`POST /api/v1/external/customer\` (\`lib/scope.ts\`). Mỗi endpoint được kiểm tra:
+Contract = tài liệu OpenAPI của backend (\`tests/contract/openapi.json\`). Phạm vi: các API backend mà FE gọi, cộng \`POST /api/v1/sales/transactions\` và \`GET /api/v1/external/customer\` (\`lib/scope.ts\`). Mỗi endpoint được kiểm tra:
 
 - **Happy**: request hợp lệ → đúng status, \`Content-Type: application/json\`, có \`X-Request-Id\`, body khớp schema (đủ trường đã khai báo, không thừa trường, đúng kiểu/enum/định dạng ngày giờ).
 - **Unhappy** (mỗi case chỉ sai đúng 1 chỗ, còn lại hợp lệ): thiếu trường bắt buộc, null, sai kiểu, chuỗi rỗng, quá dài, nhỏ/lớn hơn giới hạn, sai pattern, sai email, sai ngày giờ, mảng rỗng/quá nhiều phần tử, enum lạ, body rỗng, JSON hỏng, query thiếu/sai kiểu/enum lạ, ID sai định dạng, ID không tồn tại, sai vai trò, và các quy tắc nghiệp vụ (\`rule.*\`). Không kiểm tra 401 và 415.

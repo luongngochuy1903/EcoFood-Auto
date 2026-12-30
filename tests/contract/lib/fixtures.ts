@@ -91,17 +91,25 @@ export async function activateAdmin(request: APIRequestContext, runId: string, t
 
 export interface CustomerLogin { email: string; password: string; tenantId: string; realm: string; clientId: string; keycloakId: string }
 
-/**
- * A customer account created the way a distribution partner does it: POST /api/v1/external/customer with an email
- * (the backend creates the Keycloak user under its customer-portal onboarding tenant). Instead of the verification
- * email + first-login password change, the Keycloak Admin API marks only this user verified and sets a password.
- * The email starts with the run ID: that is how the teardown recognises the account as this run's.
- */
-export async function createCustomer(request: APIRequestContext, as: string, runId: string): Promise<CustomerLogin> {
-  const email = `${runId}c${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase();
-  await expectStatus(await call(request, { method: "POST", path: "external/customer", as, data: { email } }), 200);
+/** The customer portal's login configuration: its tenant (default-tenant) and that tenant's Keycloak realm/client. */
+export async function customerPortal(request: APIRequestContext): Promise<{ tenantId: string; realm: string; clientId: string }> {
   const { tenantId } = await expectStatus(await call(request, { path: "auth/customers/default-tenant", as: null }), 200);
   const config = await expectStatus(await call(request, { path: "auth/customers/config", as: null, query: { tenantId } }), 200);
+  return { tenantId, realm: config.realm, clientId: config.clientId };
+}
+
+/** An email recognised as this run's by the teardown: it starts with the run ID. */
+export const customerEmail = (runId: string) => `${runId}c${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase();
+
+/**
+ * Makes the customer account created by a sale usable. A sale on a Sale Orchestrator with createCustomer, whose
+ * invoiceHolder.email is `email`, creates the Customer under the backend's customer-portal onboarding tenant and queues
+ * an invitation; the backend then provisions the Keycloak user asynchronously. Instead of the verification email +
+ * first-login password change, the Keycloak Admin API marks only this user verified and sets a password.
+ * The email must start with the run ID (see customerEmail): that is how the teardown recognises the account as this run's.
+ */
+export async function activateCustomer(request: APIRequestContext, email: string): Promise<CustomerLogin> {
+  const { tenantId, ...config } = await customerPortal(request);
   const token = await keycloakAdminToken(request);
   const admin = (path: string) => new URL(`/admin/realms/${encodeURIComponent(config.realm)}${path}`, env("E2E_KEYCLOAK_URL")).href;
   const headers = { Authorization: `Bearer ${token}` };
@@ -110,7 +118,7 @@ export async function createCustomer(request: APIRequestContext, as: string, run
     const users = await (await request.get(admin("/users"), { headers, params: { email, exact: "true" } })).json();
     keycloakId = users[0]?.id ?? "";
     return keycloakId;
-  }, { message: "Keycloak user of " + email, timeout: 30_000 }).not.toBe("");
+  }, { message: "Keycloak user of " + email, timeout: 60_000, intervals: [1000, 2000, 5000] }).not.toBe("");
   // The customer-portal realm's user profile requires firstName/lastName: without them Keycloak refuses the login
   // ("account is not fully set up"). The portal collects them on first login; the test sets them here.
   expect((await request.put(admin(`/users/${keycloakId}`), { headers,
@@ -232,25 +240,20 @@ const RUN_REFERENCES: Record<string, string[]> = {
   group_role: ["group_identifier"],
   product: ["_id", "enterprise_identifier"],
   product_process: ["product_identifier"],
+  product_version: ["product_identifier"],
   product_audit: ["product_identifier"],
   product_costing_attribute: ["productProcessId"],
   product_definition_attribute: ["productProcessId"],
   product_overview_attribute: ["productProcessId"],
   proposition: ["_id", "enterpriseId", "owningTenantId"],
-  proposition_currency_settings: ["enterpriseId", "enterprise_identifier"],
   orchestrator: ["_id", "tenantId", "propositionId"],
   invoice: ["_id", "tenantId", "distributionPartnerId"],
   submission: ["tenantId"],
   actual_metrics: ["tenantId", "propositionId"],
   notification: ["tenantId", "recipientUserId", "submissionId"],
   notification_read: ["tenantId", "userId", "notificationId"],
-  notification_rule: ["tenantId"],
-  receipt_access: ["tenantId", "invoiceId"],
-  customer_invoice_link: ["tenant_identifier", "invoice_identifier"],
-  service_feedback: ["tenant_identifier", "invoice_identifier"],
   complaint: ["tenantId", "invoiceId"],
   file: ["tenant_id"],
-  api_publication: ["tenantId"],
   audit_events: ["tenantId"],
 };
 
@@ -349,7 +352,7 @@ export async function purgeRunRealms(request: APIRequestContext, runId: string, 
 }
 
 /**
- * The run's customer accounts (the setup's, plus any a POST /external/customer case created) live in the shared
+ * The run's customer accounts (created by the sales of the setup) live in the shared
  * customer-portal realm, which must stay: only users whose username starts with the run ID are deleted.
  */
 export async function purgeRunCustomer(request: APIRequestContext, runId: string, records: Record<string, string>) {

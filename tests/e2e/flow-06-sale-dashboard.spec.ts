@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { MongoClient, ObjectId, type Document } from "mongodb";
 import { expect, test as base, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { actionLink } from "./helpers/action-link";
 
 /**
  * Flow 05 → Submit Transaction (200) → Data Access Rules → Verify Dashboard
@@ -198,7 +199,8 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
     await page.getByLabel(/^Source product version/).click(); // The picker button is named by its enclosing <label>.
     await page.getByRole("option", { name: new RegExp(`^v${records.productVersion} ·`) }).click();
     await page.getByLabel(/^Plan name/).fill(journey.runId);
-    await pick(page, /^Country of Sale/, "Vietnam (VN)");
+    // The Plan is sold by the Sub-Tenants ticked for it (the partner shows as "name (country)").
+    await page.getByRole("checkbox", { name: new RegExp("^" + escape(partner.name) + " \\(") }).check();
     await click(page, "Next");
     await click(page, "Skip ingredients");
     await click(page, "Skip recipe");
@@ -355,24 +357,35 @@ async function verifyDashboards(journey: Journey, enterprise: Session, partner: 
 async function openDashboard(page: Page, url: string) {
   await page.goto(new URL("/manager", url).href);
   await expect(page.getByRole("heading", { name: "Business Dashboard", exact: true })).toBeVisible();
-  await expect(page.locator("summary[aria-label='Select tenants']")).toBeVisible();
+  await expect(page.locator(".dashboard-tenant-picker")).toBeVisible();
 }
 
+/** Proposition, Year, Period type and Quarter are fe-core CoreSelects; the currency is locked to the viewer tenant's. */
 async function filterDashboard(page: Page, records: Record<string, string>, period: { year: number; quarter: number }) {
   const filters = page.locator(".business-filters");
-  await filters.getByLabel(/^Proposition/).selectOption(records.propositionId);
-  await filters.getByLabel(/^Currency/).selectOption(records.currency);
-  await filters.getByLabel(/^Year/).selectOption(String(period.year));
-  await filters.getByLabel(/^Period type/).selectOption("QUARTERLY");
-  await filters.getByLabel(/^Quarter/).selectOption(String(period.quarter));
+  const choose = async (label: string, option: string) => {
+    await filters.getByLabel(label, { exact: true }).first().click();
+    const panel = page.locator(".fe-select__panel");
+    await expect(panel).toBeVisible();
+    await panel.getByRole("option", { name: option, exact: true }).click();
+    await expect(panel).toBeHidden();
+  };
+  await choose("Proposition", records.runId); // The Proposition is named after the run ID.
+  await expect(filters.getByLabel(/^Currency/)).toHaveValue(records.currency);
+  await choose("Year", String(period.year));
+  await choose("Period type", "Quarterly");
+  await choose("Quarter", String(period.quarter));
 }
 
+/** The tenant picker is a CoreMultiSelect: a trigger button, then a panel of checkboxes; closed with Escape. */
 async function selectDashboardTenants(page: Page, check: string[], uncheck: string[]) {
-  const summary = page.locator("summary[aria-label='Select tenants']");
-  await summary.click();
-  for (const name of check) await page.getByRole("checkbox", { name, exact: true }).check();
-  for (const name of uncheck) await page.getByRole("checkbox", { name, exact: true }).uncheck();
-  await summary.click();
+  const panel = page.locator(".fe-multiselect__panel");
+  await page.locator(".dashboard-tenant-picker").getByRole("button").first().click();
+  await expect(panel).toBeVisible();
+  for (const name of check) await panel.getByRole("checkbox", { name, exact: true }).check();
+  for (const name of uncheck) await panel.getByRole("checkbox", { name, exact: true }).uncheck();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
 }
 
 async function expectKpi(page: Page, kpi: string, actual: number, expected: number | null, unit: string) {
@@ -478,34 +491,6 @@ async function setPassword(page: Page, request: APIRequestContext, tenant: Tenan
   return password;
 }
 
-async function actionLink(request: APIRequestContext, email: string, realm: string, previousId = "") {
-  const inbox = new URL("/api/mails", env("E2E_TEMPMAIL_URL"));
-  const idp = new URL(env("E2E_KEYCLOAK_URL"));
-  let result = { id: "", url: "" };
-  await expect.poll(async () => {
-    const search = await request.get(inbox.href, { params: { email } });
-    expect(search.status()).toBe(200);
-    const list = await search.json();
-    expect(list.result, "TempMail.Plus inbox read").toBe(true);
-    for (const message of list.mail_list) {
-      const id = String(message.mail_id);
-      if (id === previousId) continue;
-      const detail = await request.get(inbox.href + "/" + encodeURIComponent(id), { params: { email } });
-      expect(detail.status()).toBe(200);
-      const body = await detail.json();
-      for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
-        if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
-          result = { id, url: link.href };
-          return true;
-        }
-      }
-    }
-    return false;
-  }, { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
-  return result;
-}
-
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 /** Clicks a button and returns the JSON of the API call it triggers (method + URL pattern). */
@@ -592,22 +577,18 @@ const RUN_REFERENCES: Record<string, string[]> = {
   group_role: ["group_identifier"],
   product: ["_id", "enterprise_identifier"],
   product_process: ["product_identifier"],
+  product_version: ["product_identifier"],
   product_audit: ["product_identifier"],
   product_costing_attribute: ["productProcessId"],
   product_definition_attribute: ["productProcessId"],
   product_overview_attribute: ["productProcessId"],
   proposition: ["_id", "enterpriseId", "owningTenantId"],
-  proposition_currency_settings: ["enterpriseId", "enterprise_identifier"],
   orchestrator: ["_id", "tenantId", "propositionId"],
   invoice: ["_id", "tenantId", "distributionPartnerId"],
   submission: ["tenantId"],
   actual_metrics: ["tenantId", "propositionId"],
   notification: ["tenantId", "recipientUserId", "submissionId"],
   notification_read: ["tenantId", "userId", "notificationId"],
-  notification_rule: ["tenantId"],
-  receipt_access: ["tenantId", "invoiceId"],
-  customer_invoice_link: ["tenant_identifier", "invoice_identifier"],
-  service_feedback: ["tenant_identifier", "invoice_identifier"],
   complaint: ["tenantId", "invoiceId"],
   file: ["tenant_id"],
   audit_events: ["tenantId"],

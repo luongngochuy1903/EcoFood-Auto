@@ -33,6 +33,7 @@ export const FE_OPERATIONS: readonly string[] = [
   "GET /api/v1/customers/me/invoices/{id}",
   "GET /api/v1/dashboard/comparison",
   "GET /api/v1/dashboard/filters",
+  "GET /api/v1/dashboard/insights",
   "GET /api/v1/dashboard/invoices",
   "GET /api/v1/dashboard/invoices/{id}",
   "GET /api/v1/dashboard/invoices/tenants",
@@ -88,7 +89,6 @@ export const FE_OPERATIONS: readonly string[] = [
   "GET /api/v1/propositions/approved-processes",
   "GET /api/v1/propositions/options",
   "GET /api/v1/propositions/settings",
-  "PUT /api/v1/propositions/settings",
   "GET /api/v1/roles",
   "POST /api/v1/roles",
   "GET /api/v1/roles/{roleId}",
@@ -117,7 +117,7 @@ export const FE_OPERATIONS: readonly string[] = [
 /** Partner integrations, called by external systems (not the FE). */
 export const PARTNER_OPERATIONS: readonly string[] = [
   "POST /api/v1/sales/transactions",
-  "POST /api/v1/external/customer",
+  "GET /api/v1/external/customer",
 ];
 
 export const IN_SCOPE: ReadonlySet<string> = new Set([...FE_OPERATIONS, ...PARTNER_OPERATIONS]);

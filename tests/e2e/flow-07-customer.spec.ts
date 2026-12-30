@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { MongoClient, ObjectId, type Document } from "mongodb";
 import { expect, test as base, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { actionLink } from "./helpers/action-link";
 
 /**
- * Flow 07 · Customer journey: a distribution partner registers a Customer, the Customer activates the account and
- * logs in, buys, files a complaint; the partner resolves it and the Customer sees the answer.
+ * Flow 07 · Customer journey: a sale by a distribution partner creates the Customer, the Customer activates the account and
+ * logs in and sees the invoice, files a complaint; the partner resolves it and the Customer sees the answer.
  * Steps 01-06 prepare the Enterprise, partner and sellable Plan (as in Flow 06, with Create Customer switched on).
  * Self-contained: every helper this flow needs lives in this file.
  */
@@ -99,9 +100,10 @@ test("Flow 07 · Customer registration, purchase and complaint", async ({ journe
   const enterprise = await onboardEnterprise(journey);
   const partner = await onboardPartner(journey, enterprise);
   await createCatalog(journey, enterprise, partner);
-  const customer = await registerCustomer(journey, partner);
-  await activateAndLoginCustomer(journey, customer);
+  const customer = await readCustomerPortal(journey, partner);
   await sellToCustomer(journey, partner, customer);
+  await activateAndLoginCustomer(journey, customer);
+  await verifyInvoiceLinked(journey, customer);
   await fileComplaint(journey, customer);
   await handleComplaint(journey, partner);
   await verifyCustomerSeesResolution(journey, customer);
@@ -209,7 +211,8 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
     await page.getByLabel(/^Source product version/).click(); // The picker button is named by its enclosing <label>.
     await page.getByRole("option", { name: new RegExp(`^v${records.productVersion} ·`) }).click();
     await page.getByLabel(/^Plan name/).fill(journey.runId);
-    await pick(page, /^Country of Sale/, "Vietnam (VN)");
+    // The Plan is sold by the Sub-Tenants ticked for it (the partner shows as "name (country)").
+    await page.getByRole("checkbox", { name: new RegExp("^" + escape(partner.name) + " \\(") }).check();
     await click(page, "Next");
     await click(page, "Skip ingredients");
     await click(page, "Skip recipe");
@@ -256,9 +259,12 @@ async function createCatalog(journey: Journey, enterprise: Session, partner: Ses
   });
 }
 
-/** The distribution partner's system registers the buyer by email; there is no screen for this call. */
-async function registerCustomer(journey: Journey, partner: Session): Promise<Customer> {
-  return test.step("07 · Partner registers the Customer by email", async () => {
+/**
+ * The distribution partner's system reads the customer-portal QR it prints on the bill (GET /external/customer: no body,
+ * no side effect). The Customer account is not created here: the sale in step 08 creates it from invoiceHolder.email.
+ */
+async function readCustomerPortal(journey: Journey, partner: Session): Promise<Customer> {
+  return test.step("07 · Partner reads the customer-portal QR", async () => {
     const { records, request, runId } = journey;
     // The email starts with the run ID: that is how cleanup recognises this account in the shared customer tenant.
     const email = `${runId}c${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase();
@@ -272,16 +278,16 @@ async function registerCustomer(journey: Journey, partner: Session): Promise<Cus
     const { realm } = await publicApi("config?tenantId=" + tenantId);
     // Recorded before the account exists, so that cleanup finds it even if the next call half-succeeds.
     Object.assign(records, { customerRealmName: realm, customerEmail: email });
-    const issued = await api(request, partner.accessToken, "external/customer", "POST", 200, { email });
-    expect(issued.email).toBe(email);
-    expect(issued.qrPngBase64).toBeTruthy();
-    return { email, realm, tenantId, portalUrl: issued.loginUrl };
+    const portal = await api(request, partner.accessToken, "external/customer");
+    expect(new URL(portal.loginUrl).pathname, "the QR opens the customer portal").toBe("/customer");
+    expect(Buffer.from(portal.qrPngBase64, "base64").subarray(0, 4).toString("hex"), "qrPngBase64 is a PNG").toBe("89504e47");
+    return { email, realm, tenantId, portalUrl: portal.loginUrl };
   });
 }
 
 /** The Customer opens the verification email, sets a password and signs in to the Customer Portal. */
 async function activateAndLoginCustomer(journey: Journey, customer: Customer) {
-  await test.step("08 · Customer verifies the email, sets a password and logs in", async () => {
+  await test.step("09 · Customer verifies the email, sets a password and logs in", async () => {
     const page = journey.customerPage;
     const password = await setCustomerPassword(journey, customer);
 
@@ -363,16 +369,25 @@ async function completeProfile(page: Page) {
   await expect(page.locator("#firstName")).toBeHidden();
 }
 
-/** Partner sells one unit to the Customer's email; the invoice is linked to the account. */
+/**
+ * Partner sells one unit to the Customer's email. The sale creates the Customer (the orchestrator has Create Customer on)
+ * and queues the invitation, which the backend delivers through Keycloak's verification email.
+ */
 async function sellToCustomer(journey: Journey, partner: Session, customer: Customer) {
-  await test.step("09 · Partner submits a sale with the Customer's email", async () => {
+  await test.step("08 · Partner submits a sale with the Customer's email (creates the Customer)", async () => {
     const { records, request } = journey;
     const body = await api(request, partner.accessToken, "sales/transactions", "POST", 200, { transaction: { invoices: [{
       invoiceHolder: { email: customer.email, firstName: "E2E", lastName: "Customer" },
       items: [{ planId: records.planId, quantity: 1 }],
     }] } });
     expect(body.transaction.invoices[0], JSON.stringify(body.transaction.invoices[0].error)).toMatchObject({ result: "ACCEPTED" });
+  });
+}
 
+/** Once the Customer has logged in, the invoice of the sale is in their Purchase History. */
+async function verifyInvoiceLinked(journey: Journey, customer: Customer) {
+  await test.step("10 · The invoice of the sale is linked to the Customer", async () => {
+    const { records, request } = journey;
     const invoices = async () => (await api(request, customer.accessToken!, "customers/me/invoices?page=0&size=20")).content;
     await expect.poll(async () => (await invoices()).length, { message: "invoice linked to the Customer", timeout: 60_000 }).toBe(1);
     records.invoiceId = (await invoices())[0].id;
@@ -381,7 +396,7 @@ async function sellToCustomer(journey: Journey, partner: Session, customer: Cust
 
 /** Customer opens the invoice from Purchase History and files a service complaint about it. */
 async function fileComplaint(journey: Journey, customer: Customer) {
-  await test.step("10 · Customer views the invoice", async () => {
+  await test.step("11 · Customer views the invoice", async () => {
     const page = journey.customerPage;
     await page.goto(customer.portalUrl);
     await click(page, journey.records.invoiceId);
@@ -389,7 +404,7 @@ async function fileComplaint(journey: Journey, customer: Customer) {
     await expect(page.locator("main").getByText(journey.runId).first()).toBeVisible(); // The product on the invoice.
   });
 
-  await test.step("11 · Customer files a complaint about the invoice", async () => {
+  await test.step("12 · Customer files a complaint about the invoice", async () => {
     const page = journey.customerPage;
     await click(page, "File a complaint");
     await page.getByLabel(/^Subject/).fill(journey.runId + " complaint");
@@ -404,7 +419,7 @@ async function fileComplaint(journey: Journey, customer: Customer) {
 async function handleComplaint(journey: Journey, partner: Session) {
   const { records, request, partnerPage: page } = journey;
 
-  await test.step("12 · Partner Admin sees the notification on the Home page", async () => {
+  await test.step("13 · Partner Admin sees the notification on the Home page", async () => {
     await expect.poll(async () => (await api(request, partner.accessToken, "notifications?page=0&size=20")).content
       .some((n: { type: string }) => n.type === "COMPLAINT_CREATED"), { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
     await page.goto(new URL("/", partner.url).href);
@@ -412,7 +427,7 @@ async function handleComplaint(journey: Journey, partner: Session) {
       .filter({ hasText: "COMPLAINT_CREATED" }).first()).toBeVisible();
   });
 
-  await test.step("13 · Partner Admin accepts, answers and resolves the complaint", async () => {
+  await test.step("14 · Partner Admin accepts, answers and resolves the complaint", async () => {
     await page.goto(new URL("/complaints?complaintId=" + records.complaintId, partner.url).href);
     await expect(page.getByRole("heading", { name: records.runId + " complaint" })).toBeVisible();
     const note = page.getByLabel(/^Response \/ outcome/);
@@ -433,7 +448,7 @@ async function handleComplaint(journey: Journey, partner: Session) {
 
 /** The Customer sees the new status, the answers and the unread update badge. */
 async function verifyCustomerSeesResolution(journey: Journey, customer: Customer) {
-  await test.step("14 · Customer sees the resolution and the update notification", async () => {
+  await test.step("15 · Customer sees the resolution and the update notification", async () => {
     const page = journey.customerPage;
     await page.goto(new URL("/customer/complaints?complaintId=" + journey.records.complaintId, customer.portalUrl).href);
     await expect(page.locator(".complaint-detail__header .eco-status")).toHaveText("Resolved");
@@ -537,34 +552,6 @@ async function setPassword(page: Page, request: APIRequestContext, tenant: Tenan
   return password;
 }
 
-async function actionLink(request: APIRequestContext, email: string, realm: string, previousId = "") {
-  const inbox = new URL("/api/mails", env("E2E_TEMPMAIL_URL"));
-  const idp = new URL(env("E2E_KEYCLOAK_URL"));
-  let result = { id: "", url: "" };
-  await expect.poll(async () => {
-    const search = await request.get(inbox.href, { params: { email } });
-    expect(search.status()).toBe(200);
-    const list = await search.json();
-    expect(list.result, "TempMail.Plus inbox read").toBe(true);
-    for (const message of list.mail_list) {
-      const id = String(message.mail_id);
-      if (id === previousId) continue;
-      const detail = await request.get(inbox.href + "/" + encodeURIComponent(id), { params: { email } });
-      expect(detail.status()).toBe(200);
-      const body = await detail.json();
-      for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
-        if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
-          result = { id, url: link.href };
-          return true;
-        }
-      }
-    }
-    return false;
-  }, { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
-  return result;
-}
-
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 /** Clicks a button and returns the JSON of the API call it triggers (method + URL pattern). */
@@ -651,25 +638,20 @@ const RUN_REFERENCES: Record<string, string[]> = {
   group_role: ["group_identifier"],
   product: ["_id", "enterprise_identifier"],
   product_process: ["product_identifier"],
+  product_version: ["product_identifier"],
   product_audit: ["product_identifier"],
   product_costing_attribute: ["productProcessId"],
   product_definition_attribute: ["productProcessId"],
   product_overview_attribute: ["productProcessId"],
   proposition: ["_id", "enterpriseId", "owningTenantId"],
-  proposition_currency_settings: ["enterpriseId", "enterprise_identifier"],
   orchestrator: ["_id", "tenantId", "propositionId"],
   invoice: ["_id", "tenantId", "distributionPartnerId"],
   submission: ["tenantId"],
   actual_metrics: ["tenantId", "propositionId"],
   notification: ["tenantId", "recipientUserId", "submissionId"],
   notification_read: ["tenantId", "userId", "notificationId"],
-  notification_rule: ["tenantId"],
-  receipt_access: ["tenantId", "invoiceId"],
-  customer_invoice_link: ["tenant_identifier", "invoice_identifier"],
-  service_feedback: ["tenant_identifier", "invoice_identifier"],
   complaint: ["tenantId", "invoiceId", "customerId"],
   file: ["tenant_id"],
-  api_publication: ["tenantId"],
   audit_events: ["tenantId"],
 };
 

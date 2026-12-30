@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { type APIRequestContext, expect, test as setup } from "@playwright/test";
 import {
-  activateAdmin, apiLogin, createApprovedPlan, createApprovedProduct, createCustomer, createProposition, customerLogin, ecoAdminLogin, onboard,
+  activateAdmin, apiLogin, createApprovedPlan, activateCustomer, createApprovedProduct, createProposition, customerEmail, customerLogin, customerPortal, ecoAdminLogin, onboard,
   saleBody, uniqueName,
 } from "./lib/fixtures";
 import { REQUEST_IDS_FILE, STATE_FILE, type State, call, expectStatus, saveState } from "./lib/http";
@@ -78,22 +78,25 @@ setup("contract · provider state", async ({ request }) => {
 });
 
 /**
- * The customer flow a distribution partner drives: POST /external/customer with the customer's email, then a sale on
- * a Sale Orchestrator with createCustomer whose invoiceHolder.email is that email (the backend links the invoice to the
- * customer), then the customer signs in to the customer portal and files a TENANT complaint on that invoice. A TENANT
+ * The customer flow a distribution partner drives: a sale on a Sale Orchestrator with createCustomer whose
+ * invoiceHolder.email is the customer's email (the backend creates the Customer, links the invoice to it and queues the
+ * invitation), then the customer signs in to the customer portal and files a TENANT complaint on that invoice. A TENANT
  * complaint is queued to the invoice's tenant (the run's partner), never to ECO.
  * COMPLAINT_CREATED notifies the partner Admins without any configuration, so that complaint produces a notification.
  */
 async function customer(request: APIRequestContext, s: State, from: { proposition: string; product: string; version: number }) {
   const who = { request, as: s.partner.accessToken, runId: s.runId };
-  const created = await createCustomer(request, s.partner.accessToken, s.runId);
-  Object.assign(s.records, { customerRealmName: created.realm, customerKeycloakId: created.keycloakId, customerEmail: created.email });
+  const email = customerEmail(s.runId);
+  // Recorded before the account exists, so that the teardown finds it even if a later step fails.
+  Object.assign(s.records, { customerEmail: email, customerRealmName: (await customerPortal(request)).realm });
   saveState(s);
   const plan = await createApprovedPlan({ ...who, as: s.enterprise.accessToken }, from.proposition, from.product, from.version, s.partner.tenantId);
   await expectStatus(await call(request, { method: "POST", as: s.partner.accessToken, path: `propositions/${from.proposition}/sale-orchestrators`,
     data: { name: uniqueName(s.runId, "orc"), planIds: [plan.id], createCustomer: true } }), 201);
   await expectStatus(await call(request, { method: "POST", path: "sales/transactions", as: s.partner.accessToken,
-    data: saleBody(plan.id, 1, { email: created.email, firstName: "Contract", lastName: "Customer" }) }), 200);
+    data: saleBody(plan.id, 1, { email, firstName: "Contract", lastName: "Customer" }) }), 200);
+  const created = await activateCustomer(request, email);
+  s.records.customerKeycloakId = created.keycloakId;
   s.customer = { ...created, ...await customerLogin(request, created) };
   s.records.customerUserId = s.customer.userId;
   saveState(s);

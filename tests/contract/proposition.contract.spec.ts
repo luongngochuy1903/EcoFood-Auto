@@ -1,5 +1,5 @@
 import { contract } from "./lib/contract";
-import { CURRENCY, planBody, propositionDefinition, uniqueName } from "./lib/fixtures";
+import { planBody, propositionDefinition, uniqueName } from "./lib/fixtures";
 import { MISSING_ID } from "./lib/http";
 import { approvedPlan, approvedProduct, draftPlan, orchestrator, proposition, submittedPlan } from "./lib/prepare";
 
@@ -49,18 +49,6 @@ contract({
 contract({
   id: "PRO-SETTINGS-GET", method: "GET", path: "/api/v1/propositions/settings", as: "enterprise", status: 200,
   forbidden: ["partner", "eco"],
-});
-
-contract({
-  id: "PRO-SETTINGS-PUT", method: "PUT", path: "/api/v1/propositions/settings", as: "enterprise", status: 200,
-  prepare: async ctx => {
-    const current = await (await ctx.request.get(new URL("/api/v1/propositions/settings", process.env.E2E_API_URL).href,
-      { headers: { Authorization: "Bearer " + ctx.s.enterprise.accessToken } })).json();
-    return { revision: current.revision ?? -1 };
-  },
-  // A tenant that never saved settings has revision null: then expectedRevision is omitted.
-  body: (_, p) => ({ ...(p.revision === -1 ? {} : { expectedRevision: p.revision }), availableCurrencies: [CURRENCY, "VND"], defaultCurrency: CURRENCY }),
-  forbidden: ["partner"], rejectAs: "partner",
 });
 
 contract({

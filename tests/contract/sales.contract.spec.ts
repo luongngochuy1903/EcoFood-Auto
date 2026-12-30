@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { contract } from "./lib/contract";
 import { CURRENCY, QUARTER, saleBody } from "./lib/fixtures";
-import { MISSING_ID, env } from "./lib/http";
+import { MISSING_ID } from "./lib/http";
 
-/** Sale submission and customer creation (Partner APIs), invoices and the Business Dashboard. */
+/** Sale submission (Partner API), customer-portal QR, invoices and the Business Dashboard. */
 
 /** A plan ID placeholder for item rules: the rule is rejected before the plan is looked up. */
 const PLAN = "000000000000000000000000";
@@ -71,21 +70,9 @@ contract({
 });
 
 contract({
-  id: "RCPT-EXTERNAL", method: "POST", path: "/api/v1/external/customer", as: "partner", status: 200,
-  // A distribution partner identifies a customer by email: creates the account under the customer-portal tenant.
-  // The email starts with the run ID, so the teardown deletes the account (Mongo + Keycloak).
-  repeatable: true,
-  body: s => ({ email: `${s.runId}x${randomUUID().slice(0, 8)}@${env("E2E_MAIL_DOMAIN")}`.toLowerCase() }),
-  // The body is ExternalCustomerDtos.IssueRequest: email @NotBlank @Email @Size(max = 320).
-  rules: [
-    { key: "rule.email-missing", rule: "email required", field: "email", status: 400, request: () => ({ body: {} }) },
-    { key: "rule.email-null", rule: "email required", field: "email", status: 400, request: () => ({ body: { email: null } }) },
-    { key: "rule.email-blank", rule: "email not blank", field: "email", status: 400, request: () => ({ body: { email: "  " } }) },
-    { key: "rule.email-invalid", rule: "email is an email address", field: "email", status: 400, request: () => ({ body: { email: "not-an-email" } }) },
-    { key: "rule.email-too-long", rule: "email ≤ 320 chars", field: "email", status: 400,
-      request: () => ({ body: { email: `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.${"e".repeat(63)}.com` } }) },
-    { key: "rule.email-type", rule: "email is a string", field: "email", status: 400, request: () => ({ body: { email: { unexpected: "object" } } }) },
-  ],
+  // The customer-portal QR a distribution partner prints on its bill: a read of one deployment-wide URL, no input.
+  // The Customer itself is created by a sale (see SALE-SUBMIT and contract.setup.ts), not by this endpoint.
+  id: "RCPT-EXTERNAL", method: "GET", path: "/api/v1/external/customer", as: "partner", status: 200,
 });
 
 // ---------------------------------------------------------------- dashboard
@@ -94,13 +81,12 @@ const selection = (s: { ids: { propositionId: string } }) => ({
   currency: CURRENCY, year: QUARTER.year, period: "QUARTERLY", quarter: QUARTER.quarter, propositionId: s.ids.propositionId,
 });
 const selectionRules = [
-  { key: "rule.unknown-currency", rule: "currency is ISO 4217 and enabled", status: 400, request: (s: never) => ({ query: { ...selection(s), currency: "ZZZ" } }) },
   { key: "rule.quarter-out-of-range", rule: "quarter 1..4", status: 400, request: (s: never) => ({ query: { ...selection(s), quarter: 9 } }) },
   { key: "rule.monthly-unsupported", rule: "period MONTHLY is not supported", status: 400, request: (s: never) => ({ query: { ...selection(s), period: "MONTHLY", month: 13 } }) },
   { key: "rule.tenant-out-of-scope", rule: "tenantId inside the caller's scope", status: 403, request: (s: never) => ({ query: { ...selection(s), tenantId: MISSING_ID } }) },
 ];
 
-for (const [id, path] of [["DSH-SUMMARY", "summary"], ["DSH-TRENDS", "trends"], ["DSH-COMPARISON", "comparison"]])
+for (const [id, path] of [["DSH-SUMMARY", "summary"], ["DSH-TRENDS", "trends"], ["DSH-COMPARISON", "comparison"], ["DSH-INSIGHTS", "insights"]])
   contract({
     id, method: "GET", path: "/api/v1/dashboard/" + path, as: "enterprise", status: 200,
     query: selection, rules: selectionRules,

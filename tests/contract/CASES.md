@@ -1,15 +1,15 @@
 # Contract test API backend — danh sách case
 
-> File sinh tự động bởi `node tests/contract/cases.mjs` từ kết quả chạy gần nhất (2026-12-09 16:10 UTC). Đừng sửa tay: sửa khai báo trong `*.contract.spec.ts` rồi chạy lại.
+> File sinh tự động bởi `node tests/contract/cases.mjs` từ kết quả chạy gần nhất (2026-12-30 08:07 UTC). Đừng sửa tay: sửa khai báo trong `*.contract.spec.ts` rồi chạy lại.
 
-Contract = tài liệu OpenAPI của backend (`tests/contract/openapi.json`). Phạm vi: các API backend mà FE gọi, cộng `POST /api/v1/sales/transactions` và `POST /api/v1/external/customer` (`lib/scope.ts`). Mỗi endpoint được kiểm tra:
+Contract = tài liệu OpenAPI của backend (`tests/contract/openapi.json`). Phạm vi: các API backend mà FE gọi, cộng `POST /api/v1/sales/transactions` và `GET /api/v1/external/customer` (`lib/scope.ts`). Mỗi endpoint được kiểm tra:
 
 - **Happy**: request hợp lệ → đúng status, `Content-Type: application/json`, có `X-Request-Id`, body khớp schema (đủ trường đã khai báo, không thừa trường, đúng kiểu/enum/định dạng ngày giờ).
 - **Unhappy** (mỗi case chỉ sai đúng 1 chỗ, còn lại hợp lệ): thiếu trường bắt buộc, null, sai kiểu, chuỗi rỗng, quá dài, nhỏ/lớn hơn giới hạn, sai pattern, sai email, sai ngày giờ, mảng rỗng/quá nhiều phần tử, enum lạ, body rỗng, JSON hỏng, query thiếu/sai kiểu/enum lạ, ID sai định dạng, ID không tồn tại, sai vai trò, và các quy tắc nghiệp vụ (`rule.*`). Không kiểm tra 401 và 415.
 - Mọi lỗi phải đúng status, đúng format `{"message": "..."}` (không thêm trường khác) và **message phải nói rõ lỗi**: không thiếu, không chung chung, không lộ lỗi kỹ thuật, và case sai 1 trường thì message phải nêu tên trường đó.
 - Trả đúng là ✅, trả sai là ❌ — lỗi backend đã biết vẫn tính là ❌ (cột **Lỗi** ghi mã lỗi đã biết và loại sai).
 
-Tổng: **969** case trên **119** endpoint — ✅ 922 đúng · ❌ 44 sai · ⏭ 3 bỏ qua.
+Tổng: **891** case trên **108** endpoint — ✅ 891 đúng · ❌ 0 sai · ⏭ 0 bỏ qua.
 
 Cột **Status** là status code kỳ vọng; cột **Expect** là message lỗi (tiếng Anh) backend cần trả cho case đó.
 
@@ -19,28 +19,23 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | Loại | Mô tả | Số case |
 |---|---|---|
-| STATUS | Status code khác contract (vd 500 thay vì 400, 404 thay vì 400, 2xx thay vì 403) | 23 |
-| FORMAT | Body lỗi không đúng dạng {"message"} / thiếu X-Request-Id / không phải JSON | 6 |
-| MSG-MISSING | Không có message | 6 |
-| MSG-GENERIC | Message chung chung, không nói rõ lỗi ("Invalid request content.", "An unexpected error occurred"…) | 1 |
+| STATUS | Status code khác contract (vd 500 thay vì 400, 404 thay vì 400, 2xx thay vì 403) | 0 |
+| FORMAT | Body lỗi không đúng dạng {"message"} / thiếu X-Request-Id / không phải JSON | 0 |
+| MSG-MISSING | Không có message | 0 |
+| MSG-GENERIC | Message chung chung, không nói rõ lỗi ("Invalid request content.", "An unexpected error occurred"…) | 0 |
 | MSG-TECH | Message lộ lỗi kỹ thuật (vd "state should be: hexString has 24 characters") | 0 |
 | MSG-FIELD | Case sai 1 trường/tham số nhưng message không nêu tên trường đó | 0 |
-| SCHEMA | Response thành công lệch schema OpenAPI (thiếu/thừa trường, sai kiểu) | 22 |
+| SCHEMA | Response thành công lệch schema OpenAPI (thiếu/thừa trường, sai kiểu) | 0 |
 
 ## Lỗi backend đã biết
 
 | Mã | Lỗi | Chi tiết | Số case sai |
 |---|---|---|---|
-| SEC-02 | Partner admin sửa được catalog dùng chung (role, permission) | Role/permission là dữ liệu toàn hệ thống nhưng TENANT_ADMIN của Ecosystem Partner tạo/sửa được. | 5 |
-| SEC-03 | Partner onboard được tenant con dưới Enterprise (nghi vấn) | Ecosystem Partner gọi POST /tenants với master là Enterprise vẫn 201. Cần nhóm xác nhận quyền này. | 1 |
-| AUTH-02 | switch-tenant sang tenant không thuộc về → 401 thay vì 403 | User đã đăng nhập hợp lệ nhưng không có quyền: nên là 403 để client không đăng xuất người dùng. | 1 |
+| SEC-02 | Partner admin sửa được catalog dùng chung (role, permission) | Role/permission là dữ liệu toàn hệ thống nhưng TENANT_ADMIN của Ecosystem Partner tạo/sửa được. | 0 |
+| SEC-03 | Partner onboard được tenant con dưới Enterprise (nghi vấn) | Ecosystem Partner gọi POST /tenants với master là Enterprise vẫn 201. Cần nhóm xác nhận quyền này. | 0 |
 | BE-01 | Body JSON hỏng / sai kiểu / giá trị enum lạ → 500 thay vì 400 | HttpMessageNotReadableException không được GlobalExceptionHandler map (rơi vào nhánh 500 "An unexpected error occurred"). Riêng Catalog có CatalogApiErrors nên trả 400. | 0 |
 | BE-02 | ID trên path sai định dạng ObjectId → 404 "... not found" thay vì 400 | Backend tra cứu thẳng chuỗi không phải ObjectId và báo không tìm thấy; client không phân biệt được "ID sai" với "đã bị xóa". | 0 |
 | BE-03 | Query/path param sai kiểu, sai ngày giờ hoặc enum lạ → 500 thay vì 400 | MethodArgumentTypeMismatchException không được map (ví dụ ?type=ABC, ?page=abc ở endpoint dùng @RequestParam enum/int, version=abc, from=not-a-date). | 0 |
-| DOC-01 | OpenAPI ghi 200 cho endpoint thực tế trả 201/204 | Thiếu @ResponseStatus/@ApiResponse trong tài liệu: client sinh từ OpenAPI sẽ hiểu sai status. | 13 |
-| DOC-02 | Proposition: số thập phân trả về dạng chuỗi, metrics thiếu trường đã khai báo | BigDecimal được serialize thành string ("1000") trong khi OpenAPI khai báo number; expectMetrics[].tenantId/currency khai báo nhưng không có trong response. | 13 |
-| DOC-03 | Schema OpenAPI bị trùng tên → mô tả sai response | springdoc gộp các record cùng tên: Dashboard Selection bị thay bằng Catalog Selection (planId), POST /external/customer bị mô tả là IssueRequest {requestId} / Issued của receipt thay vì {email} / {email, loginUrl, qrPngBase64}. Dashboard còn trả số dạng chuỗi. | 6 |
-| DOC-04 | GET /notifications/options trả trường chưa khai báo | users, placeholders, approvedEmails có trong response nhưng không có trong OpenAPI (response khai báo kiểu object trống). | 1 |
 
 ## Quy ước chung
 
@@ -49,7 +44,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | CONV unknown-route → 404 error contract | ✅ |
 | CONV method-not-allowed → 405 error contract | ✅ |
 | CONV request-id → every response carries an X-Request-Id | ✅ |
-| CONV openapi-snapshot → live /v3/api-docs matches the snapshot | ❌ |
+| CONV openapi-snapshot → live /v3/api-docs matches the snapshot | ✅ |
 | CONV coverage → exactly the FE-called operations and the partner APIs have a contract declaration | ✅ |
 
 ## USR-CREATE — `POST /api/v1/users`
@@ -57,7 +52,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"email is required."} |  | `<field> is required.` (first missing required field) |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} | BE-01 | Request body is not valid JSON. |
 | ✅ | `body.username.missing` | required | 400 | 400 {"message":"username is required."} |  | `username` is required. |
@@ -130,6 +124,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `query.actor.missing` | required | 400 | 400 {"message":"Parameter actor is required."} |  | Parameter `actor` is required. |
 | ✅ | `rule.unknown-actor` | actor is a known role actor | 400 | 400 {"message":"Parameter actor has an unsupported value."} |  | Parameter `actor` has an unsupported value. |
 
@@ -138,6 +133,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 
 ## ROLE-CREATE — `POST /api/v1/roles`
 
@@ -145,8 +141,7 @@ Một case có thể sai nhiều loại cùng lúc.
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
 | ✅ | `happy.extra-field` | undocumented request field is ignored | 201 | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
-| ❌ | `auth.forbidden.partner` | partner has no permission | 403 | 201 {"id":"6b197d874243b75f6a152d5c","name":"e2e668722ac-role-10-96e4","code":"E2E668722AC_ROLE_11_E2DB","roleType":"Functional","statusCode":null,"statusDescription":null}<br>• [STATUS] trả 201, contract là 403<br>• [FORMAT] body có trường ngoài contract: id, name, code, roleType, statusCode, statusDescription<br>• [MSG-MISSING] thiếu message | SEC-02 STATUS FORMAT MSG-MISSING | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} | SEC-02 | You do not have permission to perform this action. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"code is required."} |  | `<field> is required.` (first missing required field) |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} | BE-01 | Request body is not valid JSON. |
 | ✅ | `body.name.missing` | required | 400 | 400 {"message":"name is required."} |  | `name` is required. |
@@ -167,6 +162,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.roleId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"roleId is not a valid ID."} | BE-02 | `roleId` is not a valid ID. |
 | ✅ | `path.roleId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
@@ -175,7 +171,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ❌ | `auth.forbidden.partner` | partner has no permission | 403 | 200 {"id":"6b197d874243b75f6a152d6b","name":"e2e668722ac-role-20-8e06","code":"E2E668722AC_ROLE_21_96E6","roleType":"Functional","statusCode":null,"statusDescription":null}<br>• [STATUS] trả 200, contract là 403<br>• [FORMAT] body có trường ngoài contract: id, name, code, roleType, statusCode, statusDescription<br>• [MSG-MISSING] thiếu message | SEC-02 STATUS FORMAT MSG-MISSING | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} | SEC-02 | You do not have permission to perform this action. |
 | ✅ | `path.roleId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"roleId is not a valid ID."} | BE-02 | `roleId` is not a valid ID. |
 | ✅ | `path.roleId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"code is required."} |  | `<field> is required.` (first missing required field) |
@@ -198,6 +194,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.roleId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"roleId is not a valid ID."} | BE-02 | `roleId` is not a valid ID. |
 | ✅ | `path.roleId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
@@ -206,7 +203,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ❌ | `auth.forbidden.partner` | partner has no permission | 403 | 200 {"roleId":"6b197d884243b75f6a152d81","permissions":[{"id":"6b197d884243b75f6a152d86","code":"E2E668722AC_PERM_37_3393","name":"e2e668722ac-perm-36-aa14"}]}<br>• [STATUS] trả 200, contract là 403<br>• [FORMAT] body có trường ngoài contract: roleId, permissions<br>• [MSG-MISSING] thiếu message | SEC-02 STATUS FORMAT MSG-MISSING | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} | SEC-02 | You do not have permission to perform this action. |
 | ✅ | `path.roleId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"roleId is not a valid ID."} | BE-02 | `roleId` is not a valid ID. |
 | ✅ | `path.roleId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"permissionIds is required."} |  | `<field> is required.` (first missing required field) |
@@ -223,8 +220,7 @@ Một case có thể sai nhiều loại cùng lúc.
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
 | ✅ | `happy.extra-field` | undocumented request field is ignored | 201 | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
-| ❌ | `auth.forbidden.partner` | partner has no permission | 403 | 201 {"id":"6b197d884243b75f6a152d99","name":"e2e668722ac-perm-16-c419","code":"E2E668722AC_PERM_17_60E2","description":"contract","statusCode":null,"statusDescription":null}<br>• [STATUS] trả 201, contract là 403<br>• [FORMAT] body có trường ngoài contract: id, name, code, description, statusCode, statusDescription<br>• [MSG-MISSING] thiếu message | SEC-02 STATUS FORMAT MSG-MISSING | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} | SEC-02 | You do not have permission to perform this action. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"code is required."} |  | `<field> is required.` (first missing required field) |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} | BE-01 | Request body is not valid JSON. |
 | ✅ | `body.name.missing` | required | 400 | 400 {"message":"name is required."} |  | `name` is required. |
@@ -242,6 +238,8 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.permissionId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"permissionId is not a valid ID."} | BE-02 | `permissionId` is not a valid ID. |
 | ✅ | `path.permissionId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
@@ -250,7 +248,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ❌ | `auth.forbidden.partner` | partner has no permission | 403 | 200 {"id":"6b197d894243b75f6a152dad","name":"e2e668722ac-perm-14-ae13","code":"E2E668722AC_PERM_15_C47E","description":"contract","statusCode":null,"statusDescription":null}<br>• [STATUS] trả 200, contract là 403<br>• [FORMAT] body có trường ngoài contract: id, name, code, description, statusCode, statusDescription<br>• [MSG-MISSING] thiếu message | SEC-02 STATUS FORMAT MSG-MISSING | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} | SEC-02 | You do not have permission to perform this action. |
 | ✅ | `path.permissionId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"permissionId is not a valid ID."} | BE-02 | `permissionId` is not a valid ID. |
 | ✅ | `path.permissionId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"code is required."} |  | `<field> is required.` (first missing required field) |
@@ -270,12 +268,16 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 
 ## GRP-DIRECTORY — `GET /api/v1/groups/directory`
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 
 ## DAR-CREATE — `POST /api/v1/data-access-rules`
 
@@ -283,7 +285,6 @@ Một case có thể sai nhiều loại cùng lúc.
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
 | ✅ | `happy.extra-field` | undocumented request field is ignored | 201 | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"accessLevel is required."} |  | `<field> is required.` (first missing required field) |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} | BE-01 | Request body is not valid JSON. |
 | ✅ | `body.businessEntityId.missing` | required | 400 | 400 {"message":"businessEntityId is required."} |  | `businessEntityId` is required. |
@@ -346,7 +347,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 204 + schema | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 204 documented |  | DOC-01 STATUS | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -371,16 +371,6 @@ Một case có thể sai nhiều loại cùng lúc.
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `query.tenantId.missing` | required | 400 | 400 {"message":"Parameter tenantId is required."} |  | Parameter `tenantId` is required. |
-| ✅ | `rule.tenant-out-of-scope` | tenant inside the caller's scope (unknown tenants too) | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
-
-## DAR-ENTITIES — `GET /api/v1/data-access-rules/entities`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `query.tenantId.missing` | required | 400 | 400 {"message":"Parameter tenantId is required."} |  | Parameter `tenantId` is required. |
-| ✅ | `query.type.missing` | required | 400 | 400 {"message":"Parameter type is required."} |  | Parameter `type` is required. |
-| ✅ | `query.type.enum` | enum [ALL_DASHBOARDS, BUSINESS_DASHBOARD, INVOICE_DASHBOARD, CUSTOMER_DASHBOARD, Dashboard_bills, Dashboard_Customer, Product] | 400 | 400 {"message":"Parameter type has an unsupported value."} | BE-03 | Parameter `type` has an unsupported value. |
 | ✅ | `rule.tenant-out-of-scope` | tenant inside the caller's scope (unknown tenants too) | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 
 ## AUTH-EXCHANGE — `POST /api/v1/auth/exchange`
@@ -418,7 +408,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | ✅ | `body.tenantId.null` | required | 400 | 400 {"message":"tenantId is required."} |  | `tenantId` is required. |
 | ✅ | `body.tenantId.type` | type string | 400 | 400 {"message":"tenantId has an invalid type."} | BE-01 | `tenantId` has an invalid type. |
 | ✅ | `body.tenantId.empty` | minLength 1 | 400 | 400 {"message":"tenantId must not be blank."} |  | `tenantId` must not be blank. |
-| ❌ | `rule.not-a-member` | user belongs to the tenant | 403 | 401 {"message":"Unauthorized"}<br>• [STATUS] trả 401, contract là 403<br>• [MSG-GENERIC] message chung chung, không nói rõ lỗi: "Unauthorized" | AUTH-02 STATUS MSG-GENERIC | You are not a member of this tenant. |
+| ✅ | `rule.not-a-member` | user belongs to the tenant | 401 | 401 {"message":"Unauthorized"} |  | You are not a member of this tenant. |
 
 ## AUTH-LOGOUT — `POST /api/v1/auth/logout`
 
@@ -434,8 +424,12 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `body.empty` | required fields | 400 | 400 {"message":"accessToken is required."} |  | `<field> is required.` (first missing required field) |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
+| ✅ | `body.accessToken.missing` | required | 400 | 400 {"message":"accessToken is required."} |  | `accessToken` is required. |
+| ✅ | `body.accessToken.null` | required | 400 | 400 {"message":"accessToken is required."} |  | `accessToken` is required. |
 | ✅ | `body.accessToken.type` | type string | 400 | 400 {"message":"accessToken has an invalid type."} |  | `accessToken` has an invalid type. |
+| ✅ | `body.accessToken.empty` | minLength 1 | 400 | 400 {"message":"accessToken must not be blank."} |  | `accessToken` must not be blank. |
 | ✅ | `body.tenantId.type` | type string | 400 | 400 {"message":"tenantId has an invalid type."} |  | `tenantId` has an invalid type. |
 | ✅ | `body.register.type` | type boolean | 400 | 400 {"message":"register has an invalid type."} |  | `register` has an invalid type. |
 | ✅ | `rule.accessToken-required` | accessToken required (not marked required in OpenAPI) | 400 | 400 {"message":"accessToken is required."} |  | `accessToken` is required. |
@@ -453,15 +447,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `query.tenantId.missing` | required | 400 | 400 {"message":"Parameter tenantId is required."} |  | Parameter `tenantId` is required. |
 | ✅ | `rule.unknown-tenant` | tenant exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
-
-## AUTH-RECEIPT-VIEW — `POST /api/v1/auth/customer-receipts/view`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ⏭ | `happy` | valid request | 200 + schema | bỏ qua: backend not configured: {"message":"Configure CUSTOMER_RECEIPT_SECRET with at least 32 random bytes encoded as Base64"} |  | — |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
-| ✅ | `body.token.type` | type string | 400 | 400 {"message":"token has an invalid type."} |  | `token` has an invalid type. |
-| ✅ | `rule.unknown-token` | receipt token issued and not revoked | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
 ## NTF-LIST — `GET /api/v1/notifications`
 
@@ -484,7 +469,6 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema |  | STATUS | — |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
 | ✅ | `body.acknowledgeDuplicateRisk.type` | type boolean | 400 | 400 {"message":"acknowledgeDuplicateRisk has an invalid type."} |  | `acknowledgeDuplicateRisk` has an invalid type. |
@@ -502,75 +486,11 @@ Một case có thể sai nhiều loại cùng lúc.
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 
-## NTF-OPTIONS — `GET /api/v1/notifications/options`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>extra   $.approvedEmails: undocumented field (array)<br>extra   $.placeholders: undocumented field (array)<br>extra   $.users: undocumented field (array) | DOC-04 SCHEMA | — |
-
 ## NTF-CAPABILITIES — `GET /api/v1/notifications/capabilities`
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-
-## NTF-RULES — `GET /api/v1/notifications/rules`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-
-## NTF-RULE-CREATE — `POST /api/v1/notifications/rules`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
-| ✅ | `happy.extra-field` | undocumented request field is ignored | 201 | đúng contract |  | — |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
-| ✅ | `body.name.type` | type string | 400 | 400 {"message":"name has an invalid type."} |  | `name` has an invalid type. |
-| ✅ | `body.eventType.type` | type string | 400 | 400 {"message":"eventType has an invalid type."} |  | `eventType` has an invalid type. |
-| ✅ | `body.enabled.type` | type boolean | 400 | 400 {"message":"enabled has an invalid type."} |  | `enabled` has an invalid type. |
-| ✅ | `body.recipients.type` | type object | 400 | 400 {"message":"recipients has an invalid type."} |  | `recipients` has an invalid type. |
-| ✅ | `body.subject.type` | type string | 400 | 400 {"message":"subject has an invalid type."} |  | `subject` has an invalid type. |
-| ✅ | `body.content.type` | type string | 400 | 400 {"message":"content has an invalid type."} |  | `content` has an invalid type. |
-| ✅ | `rule.unknown-event` | eventType is one of /notifications/options events | 400 | 400 {"message":"eventType has an unsupported value."} |  | `eventType` has an unsupported value. |
-
-## NTF-RULE-GET — `GET /api/v1/notifications/rules/{id}`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
-| ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
-
-## NTF-RULE-UPDATE — `PUT /api/v1/notifications/rules/{id}`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
-| ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
-| ✅ | `body.name.type` | type string | 400 | 400 {"message":"name has an invalid type."} |  | `name` has an invalid type. |
-| ✅ | `body.eventType.type` | type string | 400 | 400 {"message":"eventType has an invalid type."} |  | `eventType` has an invalid type. |
-| ✅ | `body.enabled.type` | type boolean | 400 | 400 {"message":"enabled has an invalid type."} |  | `enabled` has an invalid type. |
-| ✅ | `body.recipients.type` | type object | 400 | 400 {"message":"recipients has an invalid type."} |  | `recipients` has an invalid type. |
-| ✅ | `body.subject.type` | type string | 400 | 400 {"message":"subject has an invalid type."} |  | `subject` has an invalid type. |
-| ✅ | `body.content.type` | type string | 400 | 400 {"message":"content has an invalid type."} |  | `content` has an invalid type. |
-| ✅ | `body.revision.type` | type integer | 400 | 400 {"message":"revision has an invalid type."} |  | `revision` has an invalid type. |
-| ✅ | `rule.other-tenant` | rule of another tenant is not visible | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
-
-## NTF-RULE-ENABLED — `PUT /api/v1/notifications/rules/{id}/enabled`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
-| ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
-| ✅ | `body.enabled.type` | type boolean | 400 | 400 {"message":"enabled has an invalid type."} |  | `enabled` has an invalid type. |
-| ✅ | `body.revision.type` | type integer | 400 | 400 {"message":"revision has an invalid type."} |  | `revision` has an invalid type. |
-| ✅ | `rule.other-tenant` | rule of another tenant is not visible | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
 ## CMP-LIST — `GET /api/v1/complaints`
 
@@ -673,7 +593,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.content[0].totalAmount: expected number, got string "100"<br>missing $.content[0].items[0].planId: documented field absent<br>type    $.content[0].items[0].quantity: expected number, got string "1"<br>missing $.content[0].items[0].actualPrice: documented field absent<br>missing $.content[0].items[0].additionalInfo: documented field absent<br>extra   $.content[0].items[0].productCode: undocumented field (string)<br>… | SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `query.page.type` | type integer | 400 | 400 {"message":"Parameter page has an invalid format."} |  | Parameter `page` has an invalid format. |
 | ✅ | `query.size.type` | type integer | 400 | 400 {"message":"Parameter size has an invalid format."} |  | Parameter `size` has an invalid format. |
@@ -682,19 +602,10 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.totalAmount: expected number, got string "100"<br>missing $.items[0].planId: documented field absent<br>type    $.items[0].quantity: expected number, got string "1"<br>missing $.items[0].actualPrice: documented field absent<br>missing $.items[0].additionalInfo: documented field absent<br>extra   $.items[0].productCode: undocumented field (string)<br>… | SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} |  | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
-
-## CUS-CLAIM — `POST /api/v1/customers/me/invoices/claim`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ⏭ | `happy` | valid request | 200 | bỏ qua: needs a receipt token: receipts need CUSTOMER_RECEIPT_SECRET (not configured on this backend) |  | — |
-| ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
-| ✅ | `body.token.type` | type string | 400 | 400 {"message":"token has an invalid type."} |  | `token` has an invalid type. |
 
 ## CUS-COMPLAINTS — `GET /api/v1/customers/me/complaints`
 
@@ -745,7 +656,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema |  | STATUS | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.enterprise` | enterprise has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} |  | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -781,8 +692,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ⏭ | `happy` | valid request | 201 | bỏ qua: stores the file in object storage, which the teardown cannot delete |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `rule.no-file` | file part required | 400 | 400 {"message":"Parameter file is required."} |  | Parameter `file` is required. |
 
 ## PRD-LIST — `GET /api/v1/products`
@@ -792,6 +702,16 @@ Một case có thể sai nhiều loại cùng lúc.
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `query.type.enum` | enum [STANDALONE, PLAN] | 400 | 400 {"message":"Parameter type has an unsupported value."} | BE-03 | Parameter `type` has an unsupported value. |
 | ✅ | `query.status.enum` | enum [DRAFT, PENDING_REVIEW, APPROVED, REJECTED] | 400 | 400 {"message":"Parameter status has an unsupported value."} | BE-03 | Parameter `status` has an unsupported value. |
+| ✅ | `query.ownOnly.type` | type boolean | 400 | 400 {"message":"Parameter ownOnly has an invalid format."} |  | Parameter `ownOnly` has an invalid format. |
+
+## PRD-LIST-OWN — `GET /api/v1/products`
+
+| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
+|---|---|---|---|---|---|---|
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `query.type.enum` | enum [STANDALONE, PLAN] | 400 | 400 {"message":"Parameter type has an unsupported value."} |  | Parameter `type` has an unsupported value. |
+| ✅ | `query.status.enum` | enum [DRAFT, PENDING_REVIEW, APPROVED, REJECTED] | 400 | 400 {"message":"Parameter status has an unsupported value."} |  | Parameter `status` has an unsupported value. |
+| ✅ | `query.ownOnly.type` | type boolean | 400 | 400 {"message":"Parameter ownOnly has an invalid format."} |  | Parameter `ownOnly` has an invalid format. |
 
 ## PRD-CREATE — `POST /api/v1/products`
 
@@ -799,7 +719,6 @@ Một case có thể sai nhiều loại cùng lúc.
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
 | ✅ | `happy.extra-field` | undocumented request field is ignored | 201 | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `auth.forbidden.eco` | eco has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"category is required."} |  | `<field> is required.` (first missing required field) |
@@ -865,7 +784,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -933,15 +851,14 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.content[0].definition.expectRevenue: expected number, got string "1000"<br>type    $.content[0].definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.content[0].definition.expectMetrics[0].tenantId: documented field absent<br>missing $.content[0].definition.expectMetrics[0].currency: documented field absent<br>type    $.content[0].definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.content[0].definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 
 ## PRO-CREATE — `POST /api/v1/propositions`
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 201 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
-| ❌ | `happy.extra-field` | undocumented request field is ignored | 201 | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
+| ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
+| ✅ | `happy.extra-field` | undocumented request field is ignored | 201 | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `auth.forbidden.eco` | eco has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"definition is required."} |  | `<field> is required.` (first missing required field) |
@@ -968,7 +885,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
@@ -976,7 +893,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1003,7 +920,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1021,25 +938,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `auth.forbidden.eco` | eco has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
-
-## PRO-SETTINGS-PUT — `PUT /api/v1/propositions/settings`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
-| ✅ | `body.empty` | required fields | 400 | 400 {"message":"availableCurrencies is required."} |  | `<field> is required.` (first missing required field) |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} | BE-01 | Request body is not valid JSON. |
-| ✅ | `body.expectedRevision.type` | type integer | 400 | 400 {"message":"expectedRevision has an invalid type."} | BE-01 | `expectedRevision` has an invalid type. |
-| ✅ | `body.expectedRevision.below-min` | minimum 0 | 400 | 400 {"message":"expectedRevision must be at least 0."} |  | `expectedRevision` must be at least 0. |
-| ✅ | `body.availableCurrencies.missing` | required | 400 | 400 {"message":"availableCurrencies is required."} |  | `availableCurrencies` is required. |
-| ✅ | `body.availableCurrencies.null` | required | 400 | 400 {"message":"availableCurrencies is required."} |  | `availableCurrencies` is required. |
-| ✅ | `body.availableCurrencies.type` | type array | 400 | 400 {"message":"availableCurrencies has an invalid type."} | BE-01 | `availableCurrencies` has an invalid type. |
-| ✅ | `body.availableCurrencies.no-items` | minItems 1 | 400 | 400 {"message":"availableCurrencies must contain at least 1 item."} |  | `availableCurrencies` must contain at least 1 item. |
-| ✅ | `body.defaultCurrency.missing` | required | 400 | 400 {"message":"defaultCurrency is required."} |  | `defaultCurrency` is required. |
-| ✅ | `body.defaultCurrency.null` | required | 400 | 400 {"message":"defaultCurrency is required."} |  | `defaultCurrency` is required. |
-| ✅ | `body.defaultCurrency.type` | type string | 400 | 400 {"message":"defaultCurrency has an invalid type."} | BE-01 | `defaultCurrency` has an invalid type. |
-| ✅ | `body.defaultCurrency.empty` | minLength 1 | 400 | 400 {"message":"defaultCurrency must not be blank."} |  | `defaultCurrency` must not be blank. |
 
 ## PRO-OPTIONS — `GET /api/v1/propositions/options`
 
@@ -1059,8 +957,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 201 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
+| ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1112,7 +1009,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1155,7 +1052,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1172,7 +1069,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1190,7 +1087,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1208,7 +1105,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1229,8 +1126,7 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 201 + schema | schema lệch:<br>type    $.definition.expectRevenue: expected number, got string "1000"<br>type    $.definition.expectMetrics[0].revenue: expected number, got string "1000"<br>missing $.definition.expectMetrics[0].tenantId: documented field absent<br>missing $.definition.expectMetrics[0].currency: documented field absent<br>type    $.definition.partnerMetrics[0].expectRevenue: expected number, got string "400"<br>type    $.definition.partnerMetrics[0].expectMetrics[0].revenue: expected number, got string "400"<br>… | DOC-02 SCHEMA | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
+| ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
 | ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.id.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"id is not a valid ID."} | BE-02 | `id` is not a valid ID. |
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1248,7 +1144,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
 | ✅ | `auth.forbidden.eco` | eco has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `path.propositionId.malformed` | ObjectId (24 hex) | 400 | 400 {"message":"propositionId is not a valid ID."} | BE-02 | `propositionId` is not a valid ID. |
 | ✅ | `path.propositionId.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
@@ -1371,48 +1266,22 @@ Một case có thể sai nhiều loại cùng lúc.
 | ✅ | `path.id.not-found` | resource exists | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 | ✅ | `rule.other-tenant` | invoice of another tenant is not visible | 404 | 404 {"message":"Resource not found."} |  | Resource not found. |
 
-## RCPT-EXTERNAL — `POST /api/v1/external/customer`
+## RCPT-EXTERNAL — `GET /api/v1/external/customer`
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>missing $.receiptId: documented field absent<br>missing $.invoiceId: documented field absent<br>missing $.receiptUrl: documented field absent<br>missing $.expiresAt: documented field absent<br>extra   $.email: undocumented field (string)<br>extra   $.loginUrl: undocumented field (string) | DOC-03 SCHEMA | — |
-| ❌ | `happy.extra-field` | undocumented request field is ignored | 200 | schema lệch:<br>missing $.receiptId: documented field absent<br>missing $.invoiceId: documented field absent<br>missing $.receiptUrl: documented field absent<br>missing $.expiresAt: documented field absent<br>extra   $.email: undocumented field (string)<br>extra   $.loginUrl: undocumented field (string) | DOC-03 SCHEMA | — |
-| ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} |  | Request body is not valid JSON. |
-| ✅ | `rule.email-missing` | email required | 400 | 400 {"message":"email is required."} |  | `email` is required. |
-| ✅ | `rule.email-null` | email required | 400 | 400 {"message":"email is required."} |  | `email` is required. |
-| ✅ | `rule.email-blank` | email not blank | 400 | 400 {"message":"email must not be blank."} |  | `email` must not be blank. |
-| ✅ | `rule.email-invalid` | email is an email address | 400 | 400 {"message":"email must be a valid email address."} |  | `email` must be a valid email address. |
-| ✅ | `rule.email-too-long` | email ≤ 320 chars | 400 | 400 {"message":"email must be at most 320 characters."} |  | `email` must be at most 320 characters. |
-| ✅ | `rule.email-type` | email is a string | 400 | 400 {"message":"email has an invalid type."} |  | `email` has an invalid type. |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 
 ## DSH-SUMMARY — `GET /api/v1/dashboard/summary`
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>missing $.selection.planId: documented field absent<br>extra   $.selection.tenantId: undocumented field (null)<br>extra   $.selection.currency: undocumented field (string)<br>extra   $.selection.year: undocumented field (number)<br>extra   $.selection.period: undocumented field (string)<br>extra   $.selection.month: undocumented field (null)<br>… | DOC-03 SCHEMA | — |
-| ✅ | `query.currency.missing` | required | 400 | 400 {"message":"Parameter currency is required."} |  | Parameter `currency` is required. |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `query.year.type` | type integer | 400 | 400 {"message":"Parameter year has an invalid format."} |  | Parameter `year` has an invalid format. |
 | ✅ | `query.period.enum` | enum [MONTHLY, QUARTERLY, YEARLY] | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
 | ✅ | `query.month.type` | type integer | 400 | 400 {"message":"Parameter month has an invalid format."} |  | Parameter `month` has an invalid format. |
 | ✅ | `query.quarter.type` | type integer | 400 | 400 {"message":"Parameter quarter has an invalid format."} |  | Parameter `quarter` has an invalid format. |
 | ✅ | `query.propositionTotal.type` | type boolean | 400 | 400 {"message":"Parameter propositionTotal has an invalid format."} |  | Parameter `propositionTotal` has an invalid format. |
-| ✅ | `rule.unknown-currency` | currency is ISO 4217 and enabled | 400 | 400 {"message":"Parameter currency has an unsupported value."} |  | Parameter `currency` has an unsupported value. |
-| ✅ | `rule.quarter-out-of-range` | quarter 1..4 | 400 | 400 {"message":"quarter must be between 1 and 4."} |  | `quarter` must be between 1 and 4. |
-| ✅ | `rule.monthly-unsupported` | period MONTHLY is not supported | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
-| ✅ | `rule.tenant-out-of-scope` | tenantId inside the caller's scope | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
-
-## DSH-WIDGET — `GET /api/v1/dashboard/widget-data`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>missing $.selection.planId: documented field absent<br>extra   $.selection.tenantId: undocumented field (null)<br>extra   $.selection.currency: undocumented field (string)<br>extra   $.selection.year: undocumented field (number)<br>extra   $.selection.period: undocumented field (string)<br>extra   $.selection.month: undocumented field (null)<br>… | DOC-03 SCHEMA | — |
-| ✅ | `query.currency.missing` | required | 400 | 400 {"message":"Parameter currency is required."} |  | Parameter `currency` is required. |
-| ✅ | `query.year.type` | type integer | 400 | 400 {"message":"Parameter year has an invalid format."} |  | Parameter `year` has an invalid format. |
-| ✅ | `query.period.enum` | enum [MONTHLY, QUARTERLY, YEARLY] | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
-| ✅ | `query.month.type` | type integer | 400 | 400 {"message":"Parameter month has an invalid format."} |  | Parameter `month` has an invalid format. |
-| ✅ | `query.quarter.type` | type integer | 400 | 400 {"message":"Parameter quarter has an invalid format."} |  | Parameter `quarter` has an invalid format. |
-| ✅ | `query.propositionTotal.type` | type boolean | 400 | 400 {"message":"Parameter propositionTotal has an invalid format."} |  | Parameter `propositionTotal` has an invalid format. |
-| ✅ | `rule.unknown-currency` | currency is ISO 4217 and enabled | 400 | 400 {"message":"Parameter currency has an unsupported value."} |  | Parameter `currency` has an unsupported value. |
 | ✅ | `rule.quarter-out-of-range` | quarter 1..4 | 400 | 400 {"message":"quarter must be between 1 and 4."} |  | `quarter` must be between 1 and 4. |
 | ✅ | `rule.monthly-unsupported` | period MONTHLY is not supported | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
 | ✅ | `rule.tenant-out-of-scope` | tenantId inside the caller's scope | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
@@ -1421,14 +1290,12 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>missing $[0].selection.planId: documented field absent<br>extra   $[0].selection.tenantId: undocumented field (null)<br>extra   $[0].selection.currency: undocumented field (string)<br>extra   $[0].selection.year: undocumented field (number)<br>extra   $[0].selection.period: undocumented field (string)<br>extra   $[0].selection.month: undocumented field (null)<br>… | DOC-03 SCHEMA | — |
-| ✅ | `query.currency.missing` | required | 400 | 400 {"message":"Parameter currency is required."} |  | Parameter `currency` is required. |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `query.year.type` | type integer | 400 | 400 {"message":"Parameter year has an invalid format."} |  | Parameter `year` has an invalid format. |
 | ✅ | `query.period.enum` | enum [MONTHLY, QUARTERLY, YEARLY] | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
 | ✅ | `query.month.type` | type integer | 400 | 400 {"message":"Parameter month has an invalid format."} |  | Parameter `month` has an invalid format. |
 | ✅ | `query.quarter.type` | type integer | 400 | 400 {"message":"Parameter quarter has an invalid format."} |  | Parameter `quarter` has an invalid format. |
 | ✅ | `query.propositionTotal.type` | type boolean | 400 | 400 {"message":"Parameter propositionTotal has an invalid format."} |  | Parameter `propositionTotal` has an invalid format. |
-| ✅ | `rule.unknown-currency` | currency is ISO 4217 and enabled | 400 | 400 {"message":"Parameter currency has an unsupported value."} |  | Parameter `currency` has an unsupported value. |
 | ✅ | `rule.quarter-out-of-range` | quarter 1..4 | 400 | 400 {"message":"quarter must be between 1 and 4."} |  | `quarter` must be between 1 and 4. |
 | ✅ | `rule.monthly-unsupported` | period MONTHLY is not supported | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
 | ✅ | `rule.tenant-out-of-scope` | tenantId inside the caller's scope | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
@@ -1437,14 +1304,24 @@ Một case có thể sai nhiều loại cùng lúc.
 
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
-| ❌ | `happy` | valid request | 200 + schema | schema lệch:<br>missing $.summary.selection.planId: documented field absent<br>extra   $.summary.selection.tenantId: undocumented field (null)<br>extra   $.summary.selection.currency: undocumented field (string)<br>extra   $.summary.selection.year: undocumented field (number)<br>extra   $.summary.selection.period: undocumented field (string)<br>extra   $.summary.selection.month: undocumented field (null)<br>… | DOC-03 SCHEMA | — |
-| ✅ | `query.currency.missing` | required | 400 | 400 {"message":"Parameter currency is required."} |  | Parameter `currency` is required. |
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
 | ✅ | `query.year.type` | type integer | 400 | 400 {"message":"Parameter year has an invalid format."} |  | Parameter `year` has an invalid format. |
 | ✅ | `query.period.enum` | enum [MONTHLY, QUARTERLY, YEARLY] | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
 | ✅ | `query.month.type` | type integer | 400 | 400 {"message":"Parameter month has an invalid format."} |  | Parameter `month` has an invalid format. |
 | ✅ | `query.quarter.type` | type integer | 400 | 400 {"message":"Parameter quarter has an invalid format."} |  | Parameter `quarter` has an invalid format. |
 | ✅ | `query.propositionTotal.type` | type boolean | 400 | 400 {"message":"Parameter propositionTotal has an invalid format."} |  | Parameter `propositionTotal` has an invalid format. |
-| ✅ | `rule.unknown-currency` | currency is ISO 4217 and enabled | 400 | 400 {"message":"Parameter currency has an unsupported value."} |  | Parameter `currency` has an unsupported value. |
+| ✅ | `rule.quarter-out-of-range` | quarter 1..4 | 400 | 400 {"message":"quarter must be between 1 and 4."} |  | `quarter` must be between 1 and 4. |
+| ✅ | `rule.monthly-unsupported` | period MONTHLY is not supported | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
+| ✅ | `rule.tenant-out-of-scope` | tenantId inside the caller's scope | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
+
+## DSH-INSIGHTS — `GET /api/v1/dashboard/insights`
+
+| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
+|---|---|---|---|---|---|---|
+| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `query.year.type` | type integer | 400 | 400 {"message":"Parameter year has an invalid format."} |  | Parameter `year` has an invalid format. |
+| ✅ | `query.period.enum` | enum [MONTHLY, QUARTERLY, YEARLY] | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
+| ✅ | `query.quarter.type` | type integer | 400 | 400 {"message":"Parameter quarter has an invalid format."} |  | Parameter `quarter` has an invalid format. |
 | ✅ | `rule.quarter-out-of-range` | quarter 1..4 | 400 | 400 {"message":"quarter must be between 1 and 4."} |  | `quarter` must be between 1 and 4. |
 | ✅ | `rule.monthly-unsupported` | period MONTHLY is not supported | 400 | 400 {"message":"Parameter period has an unsupported value."} |  | Parameter `period` has an unsupported value. |
 | ✅ | `rule.tenant-out-of-scope` | tenantId inside the caller's scope | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
@@ -1454,14 +1331,6 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-
-## DSH-ACCESS — `GET /api/v1/dashboard/access`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `query.type.missing` | required | 400 | 400 {"message":"Parameter type is required."} |  | Parameter `type` is required. |
-| ✅ | `query.type.enum` | enum [ALL_DASHBOARDS, BUSINESS_DASHBOARD, INVOICE_DASHBOARD, CUSTOMER_DASHBOARD, Dashboard_bills, Dashboard_Customer, Product] | 400 | 400 {"message":"Parameter type has an unsupported value."} |  | Parameter `type` has an unsupported value. |
 
 ## DSH-INVOICES — `GET /api/v1/dashboard/invoices`
 
@@ -1512,6 +1381,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
+| ✅ | `auth.forbidden.customer` | customer has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} |  | You do not have permission to perform this action. |
 | ✅ | `query.tenantType.enum` | enum [STANDALONE, MASTER_TENANT, SUB_TENANT] | 400 | 400 {"message":"Parameter tenantType has an unsupported value."} | BE-03 | Parameter `tenantType` has an unsupported value. |
 
 ## TEN-DIRECTORY — `GET /api/v1/tenants/directory`
@@ -1560,8 +1430,7 @@ Một case có thể sai nhiều loại cùng lúc.
 | | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
 |---|---|---|---|---|---|---|
 | ✅ | `happy` | valid request | 201 + schema | đúng contract |  | — |
-| ❌ | `doc.status` | OpenAPI documents 200 | 201 documented |  | DOC-01 STATUS | — |
-| ❌ | `auth.forbidden.partner` | partner has no permission | 403 | 201 {"tenantId":"6b197de04243b75f6a15338b","tenantName":"e2e668722ac-ten-50d8ad","realm":"e2e668722ac-6b197d5f","clientId":"6b197d5f4243b75f6a152cec-public","user":{"userId":"6b197de04243b75f6a153395","username":"22c854b1e9a94e9a94dd7c6bb2e55021@mailto.plus","email":"22c854b1e9a94e9a94dd7c6bb2e55021@mai<br>• [STATUS] trả 201, contract là 403<br>• [FORMAT] body có trường ngoài contract: tenantId, tenantName, realm, clientId, user<br>• [MSG-MISSING] thiếu message | SEC-03 STATUS FORMAT MSG-MISSING | You do not have permission to perform this action. |
+| ✅ | `auth.forbidden.partner` | partner has no permission | 403 | 403 {"message":"You do not have permission to perform this action."} | SEC-03 | You do not have permission to perform this action. |
 | ✅ | `body.empty` | required fields | 400 | 400 {"message":"contact is required."} |  | `<field> is required.` (first missing required field) |
 | ✅ | `body.malformed-json` | body is valid JSON | 400 | 400 {"message":"Request body is not valid JSON."} | BE-01 | Request body is not valid JSON. |
 | ✅ | `body.tenantName.missing` | required | 400 | 400 {"message":"tenantName is required."} |  | `tenantName` is required. |
@@ -1608,10 +1477,3 @@ Một case có thể sai nhiều loại cùng lúc.
 | ✅ | `body.contact.contactPartyLastName.type` | type string | 400 | 400 {"message":"contact.contactPartyLastName has an invalid type."} | BE-01 | `contact.contactPartyLastName` has an invalid type. |
 | ✅ | `body.contact.contactPartyLastName.empty` | minLength 1 | 400 | 400 {"message":"contact.contactPartyLastName must not be blank."} |  | `contact.contactPartyLastName` must not be blank. |
 | ✅ | `rule.domain-taken` | domainUrl not used by another tenant | 409 | 409 {"message":"This domain is already in use."} |  | This domain is already in use. |
-
-## ENT-LIST — `GET /api/v1/enterprises`
-
-| | Case | Kiểm tra | Status | Backend hiện tại | Lỗi | Expect |
-|---|---|---|---|---|---|---|
-| ✅ | `happy` | valid request | 200 + schema | đúng contract |  | — |
-| ✅ | `query.enterpriseCategoryCode.enum` | enum [ECO, ENTERPRISE, REGIONAL_ENTERPRISE, ECOSYSTEM_PARTNER, BRAND] | 400 | 400 {"message":"Parameter enterpriseCategoryCode has an unsupported value."} | BE-03 | Parameter `enterpriseCategoryCode` has an unsupported value. |

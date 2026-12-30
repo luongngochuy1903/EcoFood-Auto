@@ -38,7 +38,7 @@ export interface State {
   enterprise: Actor & { enterpriseId: string; name: string; domainUrl: string; email: string; realm: string; clientId: string; password: string };
   partner: Actor & { name: string; domainUrl: string; email: string; realm: string; clientId: string; password: string };
   /**
-   * A customer account created like a distribution partner does it (POST /api/v1/external/customer), under the
+   * A customer account created by a sale of the setup (invoiceHolder.email on an orchestrator with createCustomer), under the
    * backend's customer-portal onboarding tenant. tenantId is that tenant; realm/clientId are its Keycloak login.
    */
   customer: Actor & { email: string; realm: string; clientId: string; password: string; keycloakId: string };

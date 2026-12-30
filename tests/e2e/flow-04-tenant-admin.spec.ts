@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { MongoClient, ObjectId, type Document } from "mongodb";
 import { expect, test as base, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { actionLink } from "./helpers/action-link";
 
 /**
  * Onboarding Tenant → Verify Email → Admin Login (Enterprise, then its Ecosystem Partner).
@@ -213,34 +214,6 @@ async function setPassword(page: Page, request: APIRequestContext, tenant: Tenan
   return password;
 }
 
-async function actionLink(request: APIRequestContext, email: string, realm: string, previousId = "") {
-  const inbox = new URL("/api/mails", env("E2E_TEMPMAIL_URL"));
-  const idp = new URL(env("E2E_KEYCLOAK_URL"));
-  let result = { id: "", url: "" };
-  await expect.poll(async () => {
-    const search = await request.get(inbox.href, { params: { email } });
-    expect(search.status()).toBe(200);
-    const list = await search.json();
-    expect(list.result, "TempMail.Plus inbox read").toBe(true);
-    for (const message of list.mail_list) {
-      const id = String(message.mail_id);
-      if (id === previousId) continue;
-      const detail = await request.get(inbox.href + "/" + encodeURIComponent(id), { params: { email } });
-      expect(detail.status()).toBe(200);
-      const body = await detail.json();
-      for (const raw of (String(body.html || "") + "\n" + String(body.text || "")).match(/https?:\/\/[^\s<>"']+/g) || []) {
-        const link = new URL(raw.replace(/&amp;/g, "&"));
-        if (link.origin === idp.origin && link.pathname.endsWith("/realms/" + realm + "/login-actions/action-token")) {
-          result = { id, url: link.href };
-          return true;
-        }
-      }
-    }
-    return false;
-  }, { timeout: 90_000, intervals: [2000, 5000] }).toBe(true);
-  return result;
-}
-
 const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 /** fe-core CoreSelect: a trigger button inside the field label, then a listbox of option buttons. */
@@ -284,22 +257,18 @@ const RUN_REFERENCES: Record<string, string[]> = {
   group_role: ["group_identifier"],
   product: ["_id", "enterprise_identifier"],
   product_process: ["product_identifier"],
+  product_version: ["product_identifier"],
   product_audit: ["product_identifier"],
   product_costing_attribute: ["productProcessId"],
   product_definition_attribute: ["productProcessId"],
   product_overview_attribute: ["productProcessId"],
   proposition: ["_id", "enterpriseId", "owningTenantId"],
-  proposition_currency_settings: ["enterpriseId", "enterprise_identifier"],
   orchestrator: ["_id", "tenantId", "propositionId"],
   invoice: ["_id", "tenantId", "distributionPartnerId"],
   submission: ["tenantId"],
   actual_metrics: ["tenantId", "propositionId"],
   notification: ["tenantId", "recipientUserId", "submissionId"],
   notification_read: ["tenantId", "userId", "notificationId"],
-  notification_rule: ["tenantId"],
-  receipt_access: ["tenantId", "invoiceId"],
-  customer_invoice_link: ["tenant_identifier", "invoice_identifier"],
-  service_feedback: ["tenant_identifier", "invoice_identifier"],
   complaint: ["tenantId", "invoiceId"],
   file: ["tenant_id"],
   audit_events: ["tenantId"],

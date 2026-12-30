@@ -12,6 +12,12 @@ contract({
 });
 
 contract({
+  // ownOnly=true lists only the caller's own products (the picker for creating a Proposition).
+  id: "PRD-LIST-OWN", method: "GET", path: "/api/v1/products", as: "enterprise", status: 200,
+  query: () => ({ page: 0, size: 20, ownOnly: true }),
+});
+
+contract({
   id: "PRD-CREATE", method: "POST", path: "/api/v1/products", as: "enterprise", status: 201, repeatable: true,
   body: s => productBody(uniqueName(s.runId, "prd")),
   forbidden: ["partner", "eco"],
